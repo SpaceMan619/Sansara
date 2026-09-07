@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>Pale Horizon — Sky and Clouds Preview</title>
+    <style>
+      :root {
+        color: #14252b;
+        background: #dbe8e6;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body,
+      #app {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+
+      body {
+        background: #dbe8e6;
+      }
+
+      #viewport {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      .panel {
+        position: fixed;
+        top: 18px;
+        left: 18px;
+        z-index: 1;
+        max-width: min(430px, calc(100vw - 36px));
+        padding: 14px 16px;
+        border: 1px solid rgb(255 255 255 / 55%);
+        border-radius: 12px;
+        background: rgb(245 249 248 / 82%);
+        box-shadow: 0 12px 36px rgb(20 37 43 / 12%);
+        backdrop-filter: blur(14px);
+      }
+
+      h1 {
+        margin: 0 0 5px;
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+      }
+
+      p {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      #runtime {
+        margin-top: 8px;
+        color: #3c555d;
+        font-variant-numeric: tabular-nums;
+      }
+
+      button {
+        margin: 8px 0;
+        padding: 7px 11px;
+        border: 1px solid rgb(20 37 43 / 25%);
+        border-radius: 6px;
+        background: rgb(255 255 255 / 65%);
+        color: inherit;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      #benchmark {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid rgb(20 37 43 / 12%);
+        white-space: pre-line;
+      }
+
+      #benchmark[hidden] {
+        display: none;
+      }
+
+      .fatal {
+        color: #8e2e20;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="viewport" aria-label="Pale Horizon Takram atmosphere test scene"></canvas>
+      <section class="panel" aria-live="polite">
+        <h1>Pale Horizon / Sky and Clouds</h1>
+        <p>Drag to orbit · scroll to zoom.</p>
+        <button id="tour" type="button" disabled aria-pressed="false">Fly through clouds</button>
+        <p id="tour-status" hidden></p>
+        <p id="runtime">Starting WebGL2…</p>
+        <p id="benchmark" hidden></p>
+      </section>
+      <noscript>This harness requires JavaScript.</noscript>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
