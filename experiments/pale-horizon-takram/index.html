@@ -100,10 +100,14 @@
   </head>
   <body>
     <main id="app">
-      <canvas id="viewport" aria-label="Pale Horizon Takram atmosphere test scene"></canvas>
+      <canvas id="viewport" tabindex="0" aria-label="Pale Horizon interactive flight and atmosphere scene"></canvas>
       <section class="panel" aria-live="polite">
         <h1>Pale Horizon / Sky and Clouds</h1>
-        <p>Drag to orbit · scroll to zoom.</p>
+        <p id="controls-help">Drag to orbit · scroll to zoom.</p>
+        <p><a id="mode-link" href="?flight=1">Pilot the F-22</a></p>
+        <p id="flight-status" hidden></p>
+        <button id="takeoff" type="button" hidden disabled>Demo takeoff</button>
+        <p id="credits" hidden>F-22 by NLM · <a href="./legacy/ATTRIBUTION.md" target="_blank">CC BY 4.0 / credits</a></p>
         <button id="tour" type="button" disabled aria-pressed="false">Fly through clouds</button>
         <p id="tour-status" hidden></p>
         <p id="runtime">Starting WebGL2…</p>

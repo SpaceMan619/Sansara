@@ -1,6 +1,7 @@
 import {
   Color,
   PerspectiveCamera,
+  PCFShadowMap,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -44,8 +45,21 @@ function createRenderer() {
 
 async function boot() {
   const { renderer, context } = createRenderer()
+  const flightMode = new URLSearchParams(location.search).get('flight') === '1'
+  renderer.shadowMap.enabled = flightMode
+  renderer.shadowMap.type = PCFShadowMap
   const camera = new PerspectiveCamera(52, 1, 0.1, 20000)
-  const testScene = createPhaseOneTestScene()
+  let testScene
+  try {
+    if (flightMode) {
+      runtime.textContent = 'Loading aircraft and landscape…'
+      const { createFlightScene } = await import('./flight/flightScene.js')
+      testScene = await createFlightScene(canvas, camera, document.querySelector('#flight-status'), document.querySelector('#takeoff'))
+    } else testScene = createPhaseOneTestScene()
+  } catch (error) {
+    renderer.dispose()
+    throw error
+  }
   const { scene } = testScene
   testScene.frameCamera(camera)
   const controls = new OrbitControls(camera, canvas)
@@ -53,14 +67,23 @@ async function boot() {
   controls.minDistance = 6
   controls.maxDistance = 250
   controls.maxPolarAngle = Math.PI * 0.49
-  controls.update()
-  let touring = new URLSearchParams(location.search).get('tour') === '1'
+  if (!flightMode) controls.update()
+  let touring = !flightMode && new URLSearchParams(location.search).get('tour') === '1'
+  tourButton.hidden = flightMode
+  document.querySelector('#flight-status').hidden = !flightMode
+  document.querySelector('#controls-help').textContent = flightMode
+    ? 'Click scene · Shift/Ctrl throttle · W/S pitch · A/D roll · Q/E rudder · Space boost · B brake · G gear · R reset · Tab worlds'
+    : 'Drag to orbit · scroll to zoom.'
+  const modeLink = document.querySelector('#mode-link')
+  modeLink.href = flightMode ? '?' : '?flight=1'
+  modeLink.textContent = flightMode ? 'Sky preview' : 'Pilot the F-22'
+  document.querySelector('#credits').hidden = !flightMode
   let tourSeconds = 0
   const tourTarget = new Vector3()
   const savedPosition = camera.position.clone()
   const savedTarget = controls.target.clone()
   function syncTourUI() {
-    controls.enabled = !touring
+    controls.enabled = !touring && !flightMode
     tourButton.textContent = touring ? 'Return to runway' : 'Fly through clouds'
     tourButton.setAttribute('aria-pressed', String(touring))
     tourStatus.hidden = !touring
@@ -134,7 +157,7 @@ async function boot() {
     frameContext.deltaSeconds = deltaSeconds
     frameContext.geoRevision = geoFrame.revision
 
-    testScene.update(frameContext.elapsedSeconds)
+    testScene.update(frameContext.elapsedSeconds, deltaSeconds)
     if (touring) {
       tourSeconds += deltaSeconds
       const stage = sampleCloudTour(tourSeconds, camera.position, tourTarget)
@@ -164,6 +187,7 @@ async function boot() {
     lastFrameMs = null
     benchmark.lastFrameAtMs = null
     atmosphere.resetHistory()
+    testScene.pause?.(document.hidden)
     renderer.setAnimationLoop(document.hidden ? null : render)
   }
 
@@ -200,6 +224,7 @@ async function boot() {
 
   handleResize()
   ready = true
+  if (flightMode) document.querySelector('#takeoff').disabled = false
   tourButton.disabled = false
   tourButton.addEventListener('click', toggleTour)
   runtime.hidden = !benchmark.enabled

@@ -1,5 +1,7 @@
 # Pale Horizon Takram status
 
+Latest work: first playable flight mode is implemented; see `FLIGHT-CHECKPOINT.md` for setup, changes and limits. `?flight=1` connects the existing controller, low-detail aircraft, audio and worker-generated bounded terrain. Fifteen tests pass, including an actual-controller takeoff. Sky contrast/cloud-distance tuning and reset verification are part of this checkpoint. Sections below record earlier checkpoints and may describe superseded settings.
+
 Accepted phase: Phase 0 foundation. Atmosphere and initial volumetric cloud preview implemented; full Phase 2 flight/thermal acceptance remains pending.
 
 Base: `021e0684a61437ea1613c76bcf13b7b5a93f5d51`. On September 8 the user explicitly authorized committing and pushing this experiment to a separate branch for later review and merge. This supersedes the earlier no-commit restriction. Use Git for the current checkpoint SHA.

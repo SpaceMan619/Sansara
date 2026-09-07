@@ -11,7 +11,9 @@ import {
   EffectPass,
   RenderPass,
   ToneMappingEffect,
-  ToneMappingMode
+  ToneMappingMode,
+  HueSaturationEffect,
+  BrightnessContrastEffect
 } from 'postprocessing'
 import {
   HalfFloatType,
@@ -28,7 +30,7 @@ import {
 import { assertPhaseOneAssetsAreLocal } from './assetManifest.js'
 import { createCloudEffect, loadCloudAssets } from './clouds.js'
 
-const DEFAULT_DATE = new Date('2026-09-07T11:00:00+02:00')
+const DEFAULT_DATE = new Date('2026-09-07T10:00:00+02:00')
 
 function disposeTextures(textures) {
   if (textures == null) return
@@ -62,7 +64,7 @@ export class AtmosphereSystem {
     this.previousCameraQuaternion = camera.quaternion.clone()
 
     renderer.toneMapping = NoToneMapping
-    renderer.toneMappingExposure = 4
+    renderer.toneMappingExposure = 2.5
 
     this.skyMaterial = new SkyMaterial({ ground: true, moon: false })
     this.sky = new Mesh(new PlaneGeometry(2, 2), this.skyMaterial)
@@ -70,6 +72,14 @@ export class AtmosphereSystem {
     this.sky.renderOrder = -1000
 
     this.sunLight = new SunDirectionalLight({ distance: 300 })
+    if (renderer.shadowMap.enabled) {
+      this.sunLight.castShadow = true
+      this.sunLight.shadow.mapSize.set(1024, 1024)
+      Object.assign(this.sunLight.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 700 })
+      this.sunLight.shadow.camera.updateProjectionMatrix()
+      this.sunLight.shadow.bias = -0.00015
+      this.sunLight.shadow.normalBias = .08
+    }
     this.sunTarget = this.sunLight.target
     this.skyLight = new SkyLightProbe()
     this.aerialPerspective = new AerialPerspectiveEffect(camera, {
@@ -77,6 +87,8 @@ export class AtmosphereSystem {
       skyLight: false
     })
     this.toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.AGX })
+    this.saturation = new HueSaturationEffect({ saturation: .12 })
+    this.contrast = new BrightnessContrastEffect({ contrast: .12 })
     this.renderPass = new RenderPass(scene, camera)
     this.composer = new EffectComposer(renderer, {
       frameBufferType: HalfFloatType,
@@ -145,8 +157,8 @@ export class AtmosphereSystem {
         this.cloudEffect.events.addEventListener('change', this.onCloudChange)
       }
       this.effectPass = this.cloudEffect
-        ? new EffectPass(this.camera, this.cloudEffect, this.aerialPerspective, this.toneMapping)
-        : new EffectPass(this.camera, this.aerialPerspective, this.toneMapping)
+        ? new EffectPass(this.camera, this.cloudEffect, this.aerialPerspective, this.toneMapping, this.saturation, this.contrast)
+        : new EffectPass(this.camera, this.aerialPerspective, this.toneMapping, this.saturation, this.contrast)
       this.composer.addPass(this.effectPass)
       return this
     } catch (error) {
@@ -239,6 +251,7 @@ export class AtmosphereSystem {
     this.scene.remove(this.sky, this.sunLight, this.sunTarget, this.skyLight)
     this.sky.geometry.dispose()
     this.skyMaterial.dispose()
+    this.sunLight.shadow.dispose()
     if (this.cloudEffect) {
       this.cloudEffect.events.removeEventListener('change', this.onCloudChange)
       this.cloudEffect.cloudsPass.dispose()
@@ -248,6 +261,8 @@ export class AtmosphereSystem {
     if (!this.effectPass) {
       this.aerialPerspective.dispose()
       this.toneMapping.dispose()
+      this.saturation.dispose()
+      this.contrast.dispose()
       this.cloudEffect?.dispose()
     }
     disposeTextures(this.cloudAssets)

@@ -47,6 +47,24 @@ export function createCloudEffect(camera, geoFrame, sunDirection, atmosphereText
   // Render every low-resolution pixel, then reproject and accumulate samples.
   // Upscaling is separate from temporal antialiasing; disabling both causes shimmer.
   effect.temporalUpscale = false
+  // Pinned 0.7.6 still reads/clips history when temporalAlpha is 1. A reset
+  // needs an actual history bypass: multiplying invalid history by zero does
+  // not remove NaNs, and a distant old silhouette must not survive a teleport.
+  const resolve = effect.cloudsPass.resolveMaterial
+  const main = 'void main() {'
+  if (!resolve.fragmentShader.includes(main)) throw new Error('Cloud resolve shader changed; review reset adapter')
+  resolve.fragmentShader = resolve.fragmentShader.replace(main, `${main}
+    #ifndef TEMPORAL_UPSCALE
+    if (temporalAlpha >= 0.999) {
+      ivec2 resetCoord = ivec2(gl_FragCoord.xy);
+      outputColor = texelFetch(colorBuffer, resetCoord, 0);
+      #ifdef SHADOW_LENGTH
+      outputShadowLength = texelFetch(shadowLengthBuffer, resetCoord, 0).r;
+      #endif
+      return;
+    }
+    #endif
+  `)
   effect.cloudsPass.resolveMaterial.uniforms.temporalAlpha.value = 0.06
   effect.shadow.temporalPass = false
   effect.shadow.temporalJitter = false
@@ -55,8 +73,9 @@ export function createCloudEffect(camera, geoFrame, sunDirection, atmosphereText
   effect.worldToECEFMatrix.copy(geoFrame.worldToECEFMatrix)
   effect.sunDirection.copy(sunDirection)
   // These heights are ellipsoid-relative; Kigali's ground is already at 1500m.
-  effect.cloudLayers[0].altitude = geoFrame.origin.ellipsoidHeightM + 1000
-  effect.cloudLayers[1].altitude = geoFrame.origin.ellipsoidHeightM + 1600
+  effect.cloudLayers[0].altitude = geoFrame.origin.ellipsoidHeightM + 650
+  effect.cloudLayers[1].altitude = geoFrame.origin.ellipsoidHeightM + 1300
+  effect.cloudLayers[1].height = 900
   effect.cloudLayers[2].densityScale = 0
   setCloudWind(effect, geoFrame)
   return effect
