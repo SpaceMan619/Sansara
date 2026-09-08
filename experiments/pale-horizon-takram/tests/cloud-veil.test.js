@@ -24,17 +24,17 @@ test("cloud veil opacity smoothly penetrates layer 0 (650m-1550m) and layer 1 (1
 
   assert.ok(op700 > 0, "should be positive when penetrating layer 0")
   assert.ok(op800 > op700, "opacity should increase deeper in layer 0")
-  assert.ok(op1000 >= 0.6, "core of layer 0 should have substantial opacity")
+  assert.ok(op1000 >= 0.15 && op1000 <= 0.28, "core of layer 0 should have gentle atmospheric mist")
 
   // Overlap region around 1400m - 1425m
   const op1400 = computeCloudVeilOpacity(0, 1400, 0)
   const op1425 = computeCloudVeilOpacity(0, 1425, 0)
-  assert.ok(op1400 >= 0.6, "overlap region at 1400m should be veiled")
-  assert.ok(op1425 >= 0.6, "overlap midpoint at 1425m should maintain dense veil without artificial dip")
+  assert.ok(op1400 >= 0.15 && op1400 <= 0.28, "overlap region at 1400m should maintain mist")
+  assert.ok(op1425 >= 0.15 && op1425 <= 0.28, "overlap midpoint at 1425m should maintain mist without dip")
 
   // Core of layer 1 (around 1750m)
   const op1750 = computeCloudVeilOpacity(0, 1750, 0)
-  assert.ok(op1750 >= 0.6, "core of layer 1 should have substantial opacity")
+  assert.ok(op1750 >= 0.15 && op1750 <= 0.28, "core of layer 1 should maintain gentle mist")
 
   // Exit from layer 1 near 2150m
   const op2150 = computeCloudVeilOpacity(0, 2150, 0)
@@ -48,14 +48,14 @@ test("cloud veil opacity modulates based on horizontal position within cloud vol
     for (let z = -2000; z <= 2000; z += 500) {
       const op = computeCloudVeilOpacity(x, 1100, z)
       samples.push(op)
-      assert.ok(op >= 0.2 && op <= 0.9, `opacity ${op} should stay in immersive range`)
+      assert.ok(op >= 0.05 && op <= 0.28, `opacity ${op} should stay in subtle mist range`)
     }
   }
 
   // Verify that spatial variation is present (not a uniform flat constant across space)
   const min = Math.min(...samples)
   const max = Math.max(...samples)
-  assert.ok(max - min > 0.1, `should exhibit spatial density variation (max ${max}, min ${min})`)
+  assert.ok(max - min > 0.02, `should exhibit spatial density variation (max ${max}, min ${min})`)
 })
 
 test("cloud veil opacity modulates 3D spatial density across vertical ascents", () => {

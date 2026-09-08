@@ -36,5 +36,6 @@ export function computeCloudVeilOpacity(x, y, z) {
     + 0.10 * noise2(x * 0.0018 - y * 0.0050, z * 0.0018 + y * 0.0040)
   const density = clamp01(billow)
 
-  return Math.min(0.90, altitudePen * (0.35 + 0.65 * density))
+  // Gentle atmospheric mist: subtle canopy vapor without blinding the pilot (capped at 0.28)
+  return Math.min(0.28, altitudePen * (0.12 + 0.16 * density))
 }
