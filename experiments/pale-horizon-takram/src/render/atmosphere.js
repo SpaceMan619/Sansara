@@ -66,7 +66,7 @@ export class AtmosphereSystem {
     renderer.toneMapping = NoToneMapping
     renderer.toneMappingExposure = 2.5
 
-    this.skyMaterial = new SkyMaterial({ ground: true, moon: false })
+    this.skyMaterial = new SkyMaterial({ ground: false, moon: false })
     this.sky = new Mesh(new PlaneGeometry(2, 2), this.skyMaterial)
     this.sky.frustumCulled = false
     this.sky.renderOrder = -1000
@@ -150,14 +150,13 @@ export class AtmosphereSystem {
         this.cloudEffect = createCloudEffect(this.camera, this.geoFrame,
           this.sunDirection, this.textures, this.cloudAssets)
         this.onCloudChange = () => {
-          this.aerialPerspective.overlay = this.cloudEffect.atmosphereOverlay
           this.aerialPerspective.shadow = this.cloudEffect.atmosphereShadow
           this.aerialPerspective.shadowLength = this.cloudEffect.atmosphereShadowLength
         }
         this.cloudEffect.events.addEventListener('change', this.onCloudChange)
       }
       this.effectPass = this.cloudEffect
-        ? new EffectPass(this.camera, this.cloudEffect, this.aerialPerspective, this.toneMapping, this.saturation, this.contrast)
+        ? new EffectPass(this.camera, this.aerialPerspective, this.cloudEffect, this.toneMapping, this.saturation, this.contrast)
         : new EffectPass(this.camera, this.aerialPerspective, this.toneMapping, this.saturation, this.contrast)
       this.composer.addPass(this.effectPass)
       return this

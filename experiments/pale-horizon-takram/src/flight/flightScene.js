@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from "three"
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Euler, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { FlightController } from "../generated/flightController.js"
 import { FlightSound } from "../generated/flightSound.js"
@@ -10,6 +10,8 @@ const base = `${import.meta.env.BASE_URL}legacy/`
 
 export async function createFlightScene(canvas, camera, status, takeoffButton, airButton) {
   const scene = new Scene()
+  const hemiLight = new HemisphereLight('#b5ccdf', '#405240', 0.65)
+  scene.add(hemiLight)
   const keys = new Set()
   const aircraft = new Group()
   scene.add(aircraft)
@@ -358,6 +360,8 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     dispose,
     showNotice,
     toggleSettings,
-    pause(value) { paused = value; clearKeys(); sound.setEnabled(!value) }
+    pause(value) { paused = value; clearKeys(); sound.setEnabled(!value) },
+    controller,
+    bridge
   }
 }

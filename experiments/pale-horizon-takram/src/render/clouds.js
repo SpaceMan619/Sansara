@@ -47,6 +47,7 @@ export function createCloudEffect(camera, geoFrame, sunDirection, atmosphereText
   // Render every low-resolution pixel, then reproject and accumulate samples.
   // Upscaling is separate from temporal antialiasing; disabling both causes shimmer.
   effect.temporalUpscale = false
+  effect.skipRendering = false
   // Pinned 0.7.6 still reads/clips history when temporalAlpha is 1. A reset
   // needs an actual history bypass: multiplying invalid history by zero does
   // not remove NaNs, and a distant old silhouette must not survive a teleport.

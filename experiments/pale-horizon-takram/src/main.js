@@ -321,6 +321,7 @@ async function boot() {
     dispose,
     atmosphere,
     geoFrame,
+    testScene,
     get framebuffer() {
       renderer.getDrawingBufferSize(framebufferSize)
       return { width: framebufferSize.x, height: framebufferSize.y }

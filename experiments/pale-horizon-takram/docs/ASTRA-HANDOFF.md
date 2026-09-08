@@ -56,6 +56,19 @@ Welcome Astra! This document provides full continuity for the **Pale Horizon Tak
      * **Settings Drawer (`#settings`)**: Flyout menu (F1 / button) with real-time controls for Cloud Quality resolution scale, Exposure, Sun hour angle, Cloud density, Audio toggle, and Flight reset.
      * **Loading Screen**: Elegant Bodoni / Didot branded splash overlay with progress indicator that fades out smoothly once WebGL assets are generated.
 
+5. **Commit (Steep Climb Black Artifact Fix & Lighting Balance)**:
+   * **The Bug**: During steep climbs (`VERT: +7600+ FPM` at ~2200 FT altitude), a massive solid pitch-black region with blocky jagged edges swallowed the aircraft and lower terrain.
+   * **Root Cause**:
+     1. In `src/render/atmosphere.js`, `this.aerialPerspective.overlay` was bound to `this.cloudEffect.atmosphereOverlay`. In Takram's `aerialPerspectiveEffect.frag`, `if (overlay.a == 1.0) { outputColor = overlay; return; }` triggered on dense cloud boundaries / ground-intersection rays, dumping `vec4(0.0, 0.0, 0.0, 1.0)` straight into the output buffer and killing both scene geometry and the F-22.
+     2. `SkyMaterial` had `ground: true`, which forced rays intersecting the bottom atmosphere ellipsoid to clamp to a pitch-black void.
+     3. Scene lighting had zero ambient fill light (`skyLight.intensity = 0`), causing non-direct-sunlit terrain faces to plunge into absolute zero RGB.
+   * **The Solution**:
+     1. Unbound `overlay` from `aerialPerspective` and set `this.cloudEffect.skipRendering = false`. Clouds now composite via clean native alpha blending (`outputColor.rgb = inputColor.rgb * (1.0 - clouds.a) + clouds.rgb`) with no early-out blackouts.
+     2. Reordered `EffectPass(camera, aerialPerspective, cloudEffect, toneMapping, saturation, contrast)` so aerial perspective correctly hazes the scene first, then clouds composite on top.
+     3. Changed `skyMaterial` to `ground: false` for continuous atmospheric scattering below the horizon.
+     4. Added a `HemisphereLight('#b5ccdf', '#405240', 0.65)` in `flightScene.js` for natural sky-ground ambient fill on the F-22 airframe and shadowed valley slopes.
+     5. Exposed `controller` and `bridge` on `flightScene` and `testScene` on `window.__PALE_HORIZON_TAKRAM__` for automated headless testing.
+
 ---
 
 ## 3. Architecture & Critical Rules
