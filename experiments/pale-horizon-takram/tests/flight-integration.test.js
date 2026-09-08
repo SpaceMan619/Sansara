@@ -38,3 +38,17 @@ test('original controller settles on runway and bridge follows a scripted takeof
   assert.equal(pose.state, 'grounded')
   assert.ok(Math.abs(pose.position.z - 620) < 1e-8)
 })
+
+test('bridge airStart launches the aircraft in mid-air at cruise speed', () => {
+  const controller = createController()
+  const bridge = createFlightBridge(controller)
+  const pose = createFlightPose()
+  bridge.airStart({ altitude: 1350, speed: 190 })
+  bridge.readPose(pose)
+  assert.equal(pose.state, 'airborne')
+  assert.equal(controller.state.onGround, false)
+  assert.equal(controller.state.gear, false)
+  assert.ok(pose.speed >= 190)
+  assert.ok(pose.position.y >= 1350)
+  assert.equal(controller.state.crashed, false)
+})

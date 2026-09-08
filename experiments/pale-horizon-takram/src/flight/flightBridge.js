@@ -37,6 +37,30 @@ export function createFlightBridge(controller) {
     reset() {
       if (!disposed) controller.reset()
     },
+    airStart({ altitude = 1350, speed = 190, z = 600 } = {}) {
+      if (disposed) return
+      controller.reset({ silent: true })
+      const s = controller.state
+      s.position.set(0, altitude, -z)
+      s.rotation.set(0, 0, 0, 1)
+      s.velocity.set(0, 0, speed)
+      s.angularVelocity.setAll(0)
+      s.throttle = 0.75
+      s.enginePower = 0.75
+      s.afterburner = false
+      s.brake = false
+      s.gear = false
+      s.onGround = false
+      s.contactCount = 0
+      s.crashed = false
+      s.stall = false
+      s.airspeed = speed
+      s.forwardSpeed = speed
+      s.verticalSpeed = 0
+      s.airborneTime = 10
+      controller.previousPosition.copyFrom(s.position)
+      controller.previousRotation.copyFrom(s.rotation)
+    },
     dispose() {
       disposed = true
     }

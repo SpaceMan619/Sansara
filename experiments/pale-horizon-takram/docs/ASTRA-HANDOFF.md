@@ -1,0 +1,101 @@
+# Note to Astra — Pale Horizon Takram Continuity & Handoff
+
+Welcome Astra! This document provides full continuity for the **Pale Horizon Takram** experimental flight overhaul inside Rajveer's **Sansara** project.
+
+---
+
+## 1. Environment & Git State
+
+* **Repository**: `/Users/pegasus/sikh-avatar` (`SpaceMan619/Sansara` on GitHub).
+* **Experimental Branch**: `codex/pale-horizon-takram-experimental`.
+* **Active Worktree**: `/private/tmp/pale-horizon-takram-phase0`.
+* **Remote Tracking**: Fully synced with `origin/codex/pale-horizon-takram-experimental`.
+* **Local HTTP Server**: Python 3.13 server (PID 2430) is running on port **4181** rooted at `/private/tmp/pale-horizon-takram-phase0`.
+* **Preview URLs**:
+  * **Instant Air Flight**: http://127.0.0.1:4181/experiments/pale-horizon-takram/dist/index.html?flight=1&air=1&bench=1
+  * **Runway Flight**: http://127.0.0.1:4181/experiments/pale-horizon-takram/dist/index.html?flight=1&bench=1
+  * **Sky & Cloud Tour**: http://127.0.0.1:4181/experiments/pale-horizon-takram/dist/index.html?tour=1&bench=1
+
+---
+
+## 2. What Was Accomplished (Changelog)
+
+1. **Commit `bd217d4`**:
+   * Isolated Takram volumetric cloud preview (`@takram/three-clouds`, `three-atmosphere`, `three-geospatial`) running on plain Three.js WebGL2 + `postprocessing`.
+   * Pinned Three.js to `0.181.2` (to maintain compatibility with `postprocessing@6.38.0`).
+   * Pinned Takram packages (`atmosphere 0.19.1`, `clouds 0.7.6`, `geospatial 0.9.1`).
+   * Scripted 120-second camera tour (`?tour=1`) traversing from 300m to 3500m through cloud decks.
+   * Fixed wind units: `shapeVelocity` was causing 10,000 m/s "boiling" due to raw coordinate interpretation; corrected to physical 2 m/s E, 0.5 m/s S converted via noise volume repeats.
+
+2. **Commit `b46c02b`** (*Pushed to origin*):
+   * Connected the actual fixed-step flight controller from `experiments/pale-horizon` via `src/flight/flightBridge.js` without instantiating Babylon's engine or scene.
+   * Coordinate reflection: R_render = S * R_phys * S where S = diag(1, 1, -1).
+   * Loaded F-22 model (`f22-low.glb`), fixed backward nose orientation, calibrated wheel contact clearance.
+   * Procedural terrain heightfield generated off-thread in `src/flight/terrain.worker.js`.
+   * Directional sun shadow map (1024x1024) following the aircraft and runway.
+   * AgX tonemapping exposure 2.5 + saturation/contrast boosts.
+   * Cloud decks brought closer (650m and 1300m above local ground, 900m thickness) for depth.
+   * Patched cloud resolve shader to bypass history when `temporalAlpha >= 0.999` to solve black ghosting on high-altitude resets.
+
+3. **Latest Work (Quick Air Start & Testing)**:
+   * **Quick Air Start**: Added `bridge.airStart({ altitude: 1350, speed: 190 })` to spawn immediately in mid-air at 684 km/h approaching the 1300m cloud deck.
+   * **Controls**:
+     * UI button: `Air start (Cloud deck)`.
+     * URL query: `?flight=1&air=1` or `?flight=1&quick=1`.
+     * Keyboard hotkey: Press `T` anytime to trigger instant airborne launch.
+     * Keyboard hotkey: Press `R` to reset to the runway.
+     * Normal controls: `W/S` pitch, `A/D` roll, `Q/E` rudder, `Shift/Ctrl` throttle, `Space` afterburner boost, `B` brake, `G` gear.
+   * **Tests**: 16/16 tests passing in `node --test tests/*.test.js`.
+
+---
+
+## 3. Architecture & Critical Rules
+
+* **Single Renderer Discipline**: Keep everything inside the single Three.js WebGL2 context. Never import Babylon's engine or create two renderers on the page.
+* **Controller Math Import**: `FlightController` imports only Babylon vector/quaternion math modules. It runs a 1/120s fixed physics timestep.
+* **Build & Deploy Model**:
+  * Static Vite production builds are in `dist/`.
+  * Always run `node tools/sync-legacy.mjs && ./node_modules/.bin/vite build` when editing code in `src/`.
+  * When ready for promotion to `rooms.html` on `main`, remember that GitHub Pages serves static files directly, so built assets must be committed.
+* **MacBook Thermal Discipline**: The testing machine is an arm64 MacBook Air that thermally throttles after continuous WebGL runs. Back-to-back comparisons must be done in the same thermal state.
+
+---
+
+## 4. Where We Stand & What's Next
+
+### The 60 FPS Target (Current: ~49.2 FPS)
+In `docs/FLIGHT-CHECKPOINT.md`, a 1230x837 flight run reported ~49.2 FPS (p95 33.4ms, p99 50ms). The three concurrent GPU costs are:
+1. Volumetric cloud raymarching at `resolutionScale: 0.75`.
+2. Directional shadow map (1024x1024) with PCF filtering.
+3. Post-processing passes (EffectPass on HalfFloatType buffer).
+* **Next Optimization Idea**: Introduce a balanced/low quality preset (e.g. `resolutionScale: 0.6` or 0.5 for flight mode, or adjustable shadow map bounds) to hit a locked 60 FPS.
+
+### Visual & Immersion Polish
+1. **Landing Gear Retraction**: When pressing `G`, the physics controller toggles `s.gear`. In `flightScene.js`, hide/toggle the landing gear submeshes on the F-22 GLTF model.
+2. **In-Cloud Immersion**: Add a camera-in-cloud fog effect or soften the airframe silhouette when penetrating the cloud deck.
+3. **Terrain Shading**: `terrain.worker.js` currently assigns vertex colors based on height alone. Adding slope-based rock/grass coloring and noise will make the 12km mountains feel much more organic.
+
+### Phase 4 (Real Geographic Data)
+When Phase 3 flight is fully stabilized, begin Phase 4:
+* Evaluate real elevation data for Kigali (SRTM / NASADEM) vs. Cape Town photogrammetry 3D Tiles (`3d-tiles-renderer`).
+* See `PALE-HORIZON-PLAN.md` and `PALE-HORIZON-HANDOFF.md` for full phase specifications.
+
+---
+
+## 5. Helpful Commands for Astra
+
+```bash
+# In /private/tmp/pale-horizon-takram-phase0/experiments/pale-horizon-takram:
+
+# Run test suite:
+node --test tests/*.test.js
+
+# Build production bundle to dist/:
+node tools/sync-legacy.mjs && ./node_modules/.bin/vite build
+
+# Check git status:
+git status
+
+# Push commits to remote experimental branch:
+git push origin codex/pale-horizon-takram-experimental
+```

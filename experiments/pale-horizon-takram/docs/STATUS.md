@@ -1,6 +1,6 @@
 # Pale Horizon Takram status
 
-Latest work: first playable flight mode is implemented; see `FLIGHT-CHECKPOINT.md` for setup, changes and limits. `?flight=1` connects the existing controller, low-detail aircraft, audio and worker-generated bounded terrain. Fifteen tests pass, including an actual-controller takeoff. Sky contrast/cloud-distance tuning and reset verification are part of this checkpoint. Sections below record earlier checkpoints and may describe superseded settings.
+Latest work: first playable flight mode is implemented with instant air-start testing; see `FLIGHT-CHECKPOINT.md` and `ASTRA-HANDOFF.md` for setup, changes, continuity notes, and limits. `?flight=1` connects the existing controller, low-detail aircraft, audio and worker-generated bounded terrain. `?air=1` (or clicking "Air start" / pressing `T`) spawns the aircraft airborne at 1350m entering the cloud deck at cruise speed. Sixteen tests pass, including actual-controller takeoff and air-start tests. Sky contrast/cloud-distance tuning, history reset bypass, and test controls are part of this checkpoint. Sections below record earlier checkpoints and may describe superseded settings.
 
 Accepted phase: Phase 0 foundation. Atmosphere and initial volumetric cloud preview implemented; full Phase 2 flight/thermal acceptance remains pending.
 

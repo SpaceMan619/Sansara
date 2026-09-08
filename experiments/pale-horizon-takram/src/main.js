@@ -54,7 +54,7 @@ async function boot() {
     if (flightMode) {
       runtime.textContent = 'Loading aircraft and landscape…'
       const { createFlightScene } = await import('./flight/flightScene.js')
-      testScene = await createFlightScene(canvas, camera, document.querySelector('#flight-status'), document.querySelector('#takeoff'))
+      testScene = await createFlightScene(canvas, camera, document.querySelector('#flight-status'), document.querySelector('#takeoff'), document.querySelector('#air-start'))
     } else testScene = createPhaseOneTestScene()
   } catch (error) {
     renderer.dispose()
@@ -72,7 +72,7 @@ async function boot() {
   tourButton.hidden = flightMode
   document.querySelector('#flight-status').hidden = !flightMode
   document.querySelector('#controls-help').textContent = flightMode
-    ? 'Click scene · Shift/Ctrl throttle · W/S pitch · A/D roll · Q/E rudder · Space boost · B brake · G gear · R reset · Tab worlds'
+    ? 'Click scene · Shift/Ctrl throttle · W/S pitch · A/D roll · Q/E rudder · Space boost · B brake · G gear · R reset · T air start · Tab worlds'
     : 'Drag to orbit · scroll to zoom.'
   const modeLink = document.querySelector('#mode-link')
   modeLink.href = flightMode ? '?' : '?flight=1'
@@ -224,7 +224,10 @@ async function boot() {
 
   handleResize()
   ready = true
-  if (flightMode) document.querySelector('#takeoff').disabled = false
+  if (flightMode) {
+    document.querySelector('#takeoff').disabled = false
+    document.querySelector('#air-start').disabled = false
+  }
   tourButton.disabled = false
   tourButton.addEventListener('click', toggleTour)
   runtime.hidden = !benchmark.enabled

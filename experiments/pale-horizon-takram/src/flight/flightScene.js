@@ -8,7 +8,7 @@ import { createFlightPose } from '../contracts.js'
 
 const base = `${import.meta.env.BASE_URL}legacy/`
 
-export async function createFlightScene(canvas, camera, status, takeoffButton) {
+export async function createFlightScene(canvas, camera, status, takeoffButton, airButton) {
   const scene = new Scene()
   const keys = new Set()
   const aircraft = new Group()
@@ -42,6 +42,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton) {
     window.removeEventListener('blur', clearKeys)
     canvas.removeEventListener('pointerdown', startSound)
     takeoffButton.removeEventListener('click', demoTakeoff)
+    airButton?.removeEventListener('click', quickAirStart)
     sound.dispose()
     bridge.dispose()
     const textures = new Set()
@@ -126,6 +127,16 @@ export async function createFlightScene(canvas, camera, status, takeoffButton) {
     startSound()
     canvas.focus()
   }
+  function quickAirStart() {
+    clearKeys()
+    demoSeconds = null
+    bridge.airStart({ altitude: 1350, speed: 190 })
+    sound.resetState({ onGround: false })
+    frameCamera(camera)
+    notice = 'Air start active · W/S pitch · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space boost'
+    startSound()
+    canvas.focus()
+  }
   function clearKeys() { keys.clear() }
   function keyDown(event) {
     if (event.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(event.target.tagName)) return
@@ -138,6 +149,10 @@ export async function createFlightScene(canvas, camera, status, takeoffButton) {
     }
     if (event.code === 'KeyR') {
       if (!event.repeat) { bridge.reset(); sound.resetState({ onGround: true }); frameCamera(camera) }
+      return
+    }
+    if (event.code === 'KeyT') {
+      if (!event.repeat) quickAirStart()
       return
     }
     if (event.code === 'KeyG') {
@@ -197,5 +212,13 @@ export async function createFlightScene(canvas, camera, status, takeoffButton) {
   canvas.addEventListener('pointerdown', startSound)
   takeoffButton.hidden = false
   takeoffButton.addEventListener('click', demoTakeoff)
+  if (airButton) {
+    airButton.hidden = false
+    airButton.addEventListener('click', quickAirStart)
+  }
+  const searchParams = new URLSearchParams(location.search)
+  if (searchParams.get('air') === '1' || searchParams.get('quick') === '1') {
+    quickAirStart()
+  }
   return { scene, frameCamera, update, dispose, pause(value) { paused = value; clearKeys(); sound.setEnabled(!value) } }
 }
