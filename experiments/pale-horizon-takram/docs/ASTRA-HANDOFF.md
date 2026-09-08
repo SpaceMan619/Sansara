@@ -86,6 +86,38 @@ Welcome Astra! This document provides full continuity for the **Pale Horizon Tak
    * **Test Suite Expansion**:
      * Added `tests/cloud-veil.test.js`, `tests/terrain-shading.test.js`, and `tests/flight-tuning.test.js`. Full test suite now stands at 31/31 passing tests across 8 suites, testing real production modules without duplicate mock implementations.
 
+7. **High-Elevation Steep-Climb Black Cutout Permanent Fix (`RAD ALT: 7032 FT`)**:
+   * **The Bug**:
+     * At high elevation (`RAD ALT: 7032 FT` / ~2,143m AGL, ~3,643m–3,700m ECEF ellipsoid height) with steep vertical pitch (`VERT: +13545 FPM`), a massive solid pitch-black stepped block (covering ~44% of the screen) swallowed the upper sky and obliterated the F-22 airframe, while lower cloud decks remained visible underneath.
+   * **Root Cause Diagnosis**:
+     1. **Phantom 8000m Ceiling & Unused Interval**:
+        * In `src/render/clouds.js`, `effect.cloudLayers[2]` set `densityScale = 0`, but retained default `altitude = 7500, height = 500`.
+        * Because `height > 0`, Takram's `updateCloudLayerUniforms` computed `uniforms.maxHeight.value = 8000` instead of the true 3700m Layer 1 ceiling, and `packIntervalHeights` registered a phantom interval `[3700, 7500]`.
+        * When the aircraft pitched up at 3643m–3700m, `cameraHeight < maxHeight` remained true, forcing raymarching through 100,000m of empty space across the interval, taking exponentially scaled steps that destabilized optical depth integration.
+     2. **Division by Zero & NaN Contamination**:
+        * In `sampleWeather` (`clouds.glsl`), `remapClamped(vec4(height), minLayerHeights, maxLayerHeights)` evaluates `(height - min) / (max - min)`. Inactive layers with `min == max == 0` produced `(height - 0.0) / 0.0 = NaN`.
+        * In `sampleMedia` (`clouds.glsl`), `media.weight = density / densitySum` divided by zero when empty, contaminating `media.weight` with NaNs.
+        * `skyGradient = dot(..., media.weight)` propagated `NaN` into `radiance`, `radianceIntegral`, and ultimately `cloudsBuffer`.
+     3. **Compositing Black Hole Formula**:
+        * In `CloudsEffect.frag`, clouds composite via `outputColor.rgb = inputColor.rgb * (1.0 - clouds.a) + clouds.rgb`.
+        * When `cloudsBuffer` pixels output `NaN` or unlit/clipped `(0, 0, 0)` with `a == 1.0`, `inputColor.rgb * (1.0 - 1.0) + vec3(0.0) = vec3(0.0)` multiplied the underlying scene (containing the sky, mountains, and F-22 airframe) by zero, punching a solid pitch-black block through the display.
+   * **The Three-Tier Solution in `src/render/clouds.js`**:
+     1. **Strict Layer Bounds Zeroing**:
+        * Set `altitude = 0, height = 0, densityScale = 0` on both `effect.cloudLayers[2]` and `[3]`.
+        * `uniforms.maxHeight` now accurately equals 3700m (Layer 1 ceiling) and `shadowTopHeight` equals 3700m. The phantom 8000m ceiling and `[3700, 7500]` interval are completely eliminated.
+     2. **Shader Division-by-Zero & NaN Hardening (`CloudsMaterial`)**:
+        * Patched `sampleWeather` with `vec4 layerDelta = max(maxLayerHeights - minLayerHeights, vec4(1e-3))` ensuring denominators never reach zero.
+        * Patched `sampleMedia` with `media.weight = densitySum > 1e-6 ? density / densitySum : vec4(0.0)`.
+        * Patched `applyAerialPerspective` to guard `inscatter` and `transmittance` against NaNs and ensure that any cloud sample with `cloudLum < 1e-4` has `color.a = 0.0` (zero radiance = zero opacity).
+     3. **Master Compositing Invariant Guard (`CloudsEffect.frag` & `CloudsResolveMaterial`)**:
+        * In `CloudsEffect.frag`, inspect `clouds = texture(cloudsBuffer, uv)`. If `any(isnan(clouds))` or `any(isinf(clouds))`, reset to `vec4(0.0)`.
+        * If `cloudLum = max(clouds.r, max(clouds.g, clouds.b)) < 1e-4`, discard opacity (`clouds.a = 0.0`), with smooth cubic tapering below 0.01. A daylight cloud sample can never act as a 0-radiance black hole silhouette.
+        * In `CloudsResolveMaterial`, sanitize `outputColor` against NaNs before writing to temporal history.
+   * **Verification**:
+     * Verified with unit tests (`tests/steep-climb-clouds.test.js`, 33/33 tests passing).
+     * Rebuilt production bundle (`node tools/sync-legacy.mjs && ./node_modules/.bin/vite build`).
+     * Verified in headless Chrome at RAD ALT 7032 FT across pitch sweep (5.7° to 63°): 0 black pixels across all test frames.
+
 ---
 
 ## 3. Architecture & Critical Rules
