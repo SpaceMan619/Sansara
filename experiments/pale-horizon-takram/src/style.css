@@ -29,10 +29,9 @@ button, a, select, input { outline-color: #f0d29e; }
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 50%, rgba(220, 235, 248, 0.12) 0%, rgba(195, 215, 235, 0.35) 70%, rgba(180, 205, 228, 0.55) 100%);
+  background: radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.04) 0%, rgba(220, 235, 245, 0.22) 70%, rgba(200, 225, 240, 0.42) 100%);
   opacity: 0;
   transition: opacity .4s ease-out;
-  mix-blend-mode: screen;
   z-index: 2;
 }
 

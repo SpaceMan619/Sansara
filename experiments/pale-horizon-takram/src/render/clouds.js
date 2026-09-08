@@ -51,6 +51,11 @@ export function createCloudEffect(camera, geoFrame, sunDirection, atmosphereText
   const effect = new CloudsEffect(camera)
   effect.qualityPreset = 'medium'
   effect.resolutionScale = options.resolutionScale ?? (options.flightMode ? CLOUD_RESOLUTION_PRESETS.flight : CLOUD_RESOLUTION_PRESETS.balanced)
+  if (options.flightMode) {
+    // Cut secondary raymarching iterations in flight mode for locked 60 FPS
+    effect.clouds.maxIterationCountToGround = 0
+    effect.clouds.maxIterationCountToSun = 1
+  }
   // Render every low-resolution pixel, then reproject and accumulate samples.
   // Upscaling is separate from temporal antialiasing; disabling both causes shimmer.
   effect.temporalUpscale = false
