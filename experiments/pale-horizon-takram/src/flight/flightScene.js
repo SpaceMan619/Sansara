@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Euler, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from "three"
+import { AnimationMixer, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Euler, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { FlightController } from "../generated/flightController.js"
 import { FlightSound } from "../generated/flightSound.js"
@@ -6,6 +6,7 @@ import { terrainHeight, terrainNormal, isRunwaySurface, WATER_LEVEL } from "../g
 import { createFlightBridge } from "./flightBridge.js"
 import { createFlightPose } from "../contracts.js"
 import { computeCloudVeilOpacity } from "./cloudVeil.js"
+import { AircraftVFX } from "./aircraftVFX.js"
 
 const base = `${import.meta.env?.BASE_URL ?? "./"}legacy/`
 
@@ -22,19 +23,27 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
   let demoSeconds = null
   const demoKeys = new Set(["ShiftLeft", "Space"])
   let currentVeilOpacity = 0
+  let mixer = null
+  let gearAction = null
+  let gearProgress = 1.0 // 1.0 = deployed, 0.0 = retracted
+  let vfx = null
 
   // Query full instrument and HUD elements
   const ui = {
     hud: document.querySelector("#hud"),
     veil: document.querySelector("#cloud-veil"),
     speed: document.querySelector("#speed"),
+    mach: document.querySelector("#mach"),
     altitude: document.querySelector("#altitude"),
+    gforce: document.querySelector("#gforce"),
     vertical: document.querySelector("#vertical"),
     throttle: document.querySelector("#throttle"),
     throttleBar: document.querySelector("#throttleBar"),
+    abState: document.querySelector("#abState"),
     state: document.querySelector("#state"),
     gearState: document.querySelector("#gearState"),
     horizon: document.querySelector("#horizon"),
+    pitchLadder: document.querySelector("#pitchLadder"),
     notice: document.querySelector("#notice"),
     controls: document.querySelector("#controls"),
     settings: document.querySelector("#settings"),
@@ -106,6 +115,18 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     }
   }
 
+  function syncGearInstant(isDeployed) {
+    gearProgress = isDeployed ? 1.0 : 0.0
+    if (gearAction && mixer) {
+      gearAction.time = isDeployed ? 6.67 : 0.04
+      mixer.update(0)
+    }
+    if (ui.gearState) {
+      ui.gearState.textContent = isDeployed ? "GEAR DOWN" : "GEAR UP"
+      ui.gearState.classList.remove("transit")
+    }
+  }
+
   function startSound() { sound.start().catch(() => {}) }
 
   function demoTakeoff() {
@@ -113,6 +134,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     sound.resetState({ onGround: true })
     resetVeil()
     clearKeys()
+    syncGearInstant(true)
     frameCamera(camera)
     demoKeys.delete("KeyS")
     demoSeconds = 0
@@ -126,6 +148,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     demoSeconds = null
     bridge.airStart({ altitude: 1350, speed: 190 })
     sound.resetState({ onGround: false })
+    syncGearInstant(false)
     frameCamera(camera)
     showNotice("AIR START ACTIVE · 1,350M CLOUD DECK", 2400)
     startSound()
@@ -152,6 +175,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
         bridge.reset()
         sound.resetState({ onGround: true })
         resetVeil()
+        syncGearInstant(true)
         frameCamera(camera)
         showNotice("FLIGHT RESET")
       }
@@ -200,6 +224,11 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     ui.settingsButton?.removeEventListener("click", toggleSettings)
     ui.closeSettings?.removeEventListener("click", toggleSettings)
     resetVeil()
+    vfx?.dispose()
+    vfx = null
+    mixer?.stopAllAction()
+    mixer = null
+    gearAction = null
     sound.dispose()
     bridge.dispose()
     const textures = new Set()
@@ -273,6 +302,18 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     normalize.rotation.y = (size.x > size.z ? Math.PI / 2 : 0) + Math.PI
     model.position.y = -bounds.min.y - controller.tuning.gearClearance / scale
 
+    // Landing gear animation mixer setup
+    if (gltf.animations?.length > 0) {
+      mixer = new AnimationMixer(model)
+      gearAction = mixer.clipAction(gltf.animations[0])
+      gearAction.play()
+      gearAction.paused = true
+      syncGearInstant(controller.state.gear)
+    }
+
+    // Aircraft VFX (twin afterburner plumes, shock diamonds, wingtip vapor)
+    vfx = new AircraftVFX(aircraft)
+
     // Hide loading screen when scene assets are built
     if (ui.loading) {
       ui.loading.classList.add("hide")
@@ -299,6 +340,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
       bridge.reset()
       sound.resetState({ onGround: true })
       resetVeil()
+      syncGearInstant(true)
       demoSeconds = null
       frameCamera(camera)
       showNotice("REGION BOUNDARY · RETURNED TO RUNWAY", 2600)
@@ -312,30 +354,79 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     camera.updateMatrixWorld()
 
     const s = controller.state
+
+    // Landing gear mechanical transit interpolation
+    const targetGear = s.gear ? 1.0 : 0.0
+    if (gearProgress !== targetGear) {
+      const step = delta / 1.8
+      if (gearProgress < targetGear) {
+        gearProgress = Math.min(targetGear, gearProgress + step)
+      } else {
+        gearProgress = Math.max(targetGear, gearProgress - step)
+      }
+      if (gearAction && mixer) {
+        // Cubic smoothstep interpolation for mechanical hydraulic easing
+        const tSmooth = gearProgress * gearProgress * (3 - 2 * gearProgress)
+        gearAction.time = 0.04 + tSmooth * (6.67 - 0.04)
+        mixer.update(0)
+      }
+    }
+
+    // Dynamic G-force calculation
+    euler.setFromQuaternion(aircraft.quaternion, "YXZ")
+    const rollDeg = (-euler.z * 180 / Math.PI).toFixed(2)
+    const pitchDeg = euler.x * 180 / Math.PI
+    const pitchPx = Math.min(50, Math.max(-50, pitchDeg * 3.5)).toFixed(1)
+    const normalAccel = Math.abs(s.angularVelocity?.x ?? 0) * s.airspeed
+    const bankFactor = s.onGround ? 1.0 : 1.0 / Math.max(0.2, Math.abs(Math.cos(euler.z)))
+    const dynamicG = s.onGround ? 1.0 : Math.min(9.0, Math.max(0.2, bankFactor + normalAccel / 9.81))
+
+    // Update supersonic afterburner plumes & wingtip vapor ribbons
+    if (vfx) {
+      vfx.update({
+        dt: delta,
+        throttle: s.throttle,
+        afterburner: s.afterburner,
+        airspeed: s.airspeed,
+        gForce: dynamicG,
+        timeSeconds: elapsed
+      })
+    }
+
     sound.update({ dt: delta, throttle: s.throttle, rpm: s.enginePower, airspeed: s.airspeed, groundSpeed: s.forwardSpeed, afterburner: s.afterburner, onGround: s.onGround, verticalSpeed: s.verticalSpeed, crashed: s.crashed })
 
     // Full instruments update
     const knots = s.airspeed * 1.94384
     const feet = s.terrainClearance * 3.28084
     const fpm = s.verticalSpeed * 196.85
+    const mach = s.airspeed / 340.29
     if (ui.speed) ui.speed.textContent = String(Math.round(knots)).padStart(3, "0")
+    if (ui.mach) ui.mach.textContent = `M ${mach.toFixed(2)}`
     if (ui.altitude) ui.altitude.textContent = String(Math.round(feet)).padStart(4, "0")
+    if (ui.gforce) ui.gforce.textContent = `${dynamicG.toFixed(1)} G`
     if (ui.vertical) ui.vertical.textContent = `${fpm >= 0 ? "+" : "−"}${String(Math.round(Math.abs(fpm))).padStart(3, "0")}`
     if (ui.throttle) ui.throttle.textContent = String(Math.round(s.throttle * 100)).padStart(2, "0")
     if (ui.throttleBar) ui.throttleBar.style.width = `${s.throttle * 100}%`
+    if (ui.abState) {
+      ui.abState.classList.toggle("active", Boolean(s.afterburner))
+      ui.abState.textContent = s.afterburner ? "STAGE 2" : "MIL"
+    }
     const stateStr = s.crashed ? "CRASHED" : s.stall ? "STALL" : s.onGround ? "GROUND" : "AIR"
     if (ui.state) {
       ui.state.textContent = stateStr
       ui.state.parentElement.classList.toggle("stall", s.stall)
       ui.state.parentElement.classList.toggle("crashed", s.crashed)
     }
-    if (ui.gearState) ui.gearState.textContent = s.gear ? "GEAR DOWN" : "GEAR UP"
+    if (ui.gearState) {
+      const transit = gearProgress > 0.01 && gearProgress < 0.99
+      ui.gearState.textContent = transit ? "GEAR TRANSIT" : s.gear ? "GEAR DOWN" : "GEAR UP"
+      ui.gearState.classList.toggle("transit", transit)
+    }
 
-    // Artificial horizon update
-    if (ui.horizon) {
-      euler.setFromQuaternion(aircraft.quaternion, "YXZ")
-      const rollDeg = (-euler.z * 180 / Math.PI).toFixed(2)
-      const pitchPx = Math.min(24, Math.max(-24, euler.x * 34)).toFixed(1)
+    // Artificial horizon & collimated pitch ladder update
+    if (ui.pitchLadder) {
+      ui.pitchLadder.style.transform = `rotate(${rollDeg}deg) translateY(${pitchPx}px)`
+    } else if (ui.horizon) {
       ui.horizon.style.transform = `translate(-50%,-50%) rotate(${rollDeg}deg) translateY(${pitchPx}px)`
     }
 
@@ -362,6 +453,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     bridge.reset()
     sound.resetState({ onGround: true })
     resetVeil()
+    syncGearInstant(true)
     frameCamera(camera)
     showNotice("FLIGHT RESET")
     toggleSettings(false)

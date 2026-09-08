@@ -32,25 +32,56 @@
       </header>
 
       <section id="hud" aria-label="Flight instruments" hidden>
-        <div class="readout"><span>AIRSPEED</span><strong id="speed">000</strong><small>KT</small></div>
-        <div class="readout"><span>RAD ALT</span><strong id="altitude">0000</strong><small>FT</small></div>
-        <div class="readout"><span>VERT</span><strong id="vertical">+000</strong><small>FPM</small></div>
-        <div class="readout throttle"><span>THROTTLE</span><strong id="throttle">00</strong><small>%</small><i><b id="throttleBar"></b></i></div>
-        <div class="readout state"><span>STATE</span><strong id="state">GROUND</strong><small id="gearState">GEAR DOWN</small></div>
+        <div class="hud-panel liquid-glass">
+          <div class="readout speed-tape">
+            <div class="readout-label"><span>AIRSPEED</span><b id="mach" class="hud-badge">M 0.00</b></div>
+            <div class="readout-val"><strong id="speed">000</strong><small>KT</small></div>
+          </div>
+          <div class="readout alt-tape">
+            <div class="readout-label"><span>RAD ALT</span><b id="gforce" class="hud-badge">1.0 G</b></div>
+            <div class="readout-val"><strong id="altitude">0000</strong><small>FT</small></div>
+          </div>
+          <div class="readout">
+            <div class="readout-label"><span>VERT SPEED</span></div>
+            <div class="readout-val"><strong id="vertical">+000</strong><small>FPM</small></div>
+          </div>
+          <div class="readout throttle-meter">
+            <div class="readout-label"><span>THROTTLE</span><small id="abState" class="ab-badge">MIL</small></div>
+            <div class="readout-val"><strong id="throttle">00</strong><small>%</small></div>
+            <div class="throttle-track"><i id="throttleBar"></i><span class="ab-marker"></span></div>
+          </div>
+          <div class="readout state-annunciator">
+            <div class="readout-label"><span>STATUS</span></div>
+            <div class="readout-val"><strong id="state">GROUND</strong><small id="gearState" class="gear-badge">GEAR DOWN</small></div>
+          </div>
+        </div>
       </section>
 
-      <div id="horizon" aria-hidden="true" hidden><i class="left"></i><b></b><i class="right"></i><span></span></div>
+      <div id="horizon" aria-hidden="true" hidden>
+        <div class="pitch-ladder" id="pitchLadder">
+          <div class="ladder-line p20"><span>+20</span><i></i><i></i><span>+20</span></div>
+          <div class="ladder-line p10"><span>+10</span><i></i><i></i><span>+10</span></div>
+          <div class="ladder-line p0 horizon-bar"><i class="left"></i><b></b><i class="right"></i></div>
+          <div class="ladder-line m10 dashed"><span>−10</span><i></i><i></i><span>−10</span></div>
+          <div class="ladder-line m20 dashed"><span>−20</span><i></i><i></i><span>−20</span></div>
+        </div>
+        <div class="boresight-reticle"><span class="dot"></span></div>
+      </div>
       <div id="notice" role="status" aria-live="polite"></div>
 
-      <div id="controls" hidden>
-        <span><b>SHIFT / CTRL</b> throttle</span>
-        <span><b>W/S · ↑/↓</b> pitch</span>
-        <span><b>A/D · ←/→</b> roll</span>
-        <span><b>Q/E</b> yaw</span>
-        <span><b>SPACE</b> afterburner</span>
-        <span><b>B</b> brake · <b>G</b> gear</span>
-        <span><b>T</b> air start · <b>R</b> runway</span>
-        <span><b>TAB</b> worlds</span>
+      <div id="controls" class="liquid-glass-dock" hidden>
+        <div class="ctrl-group"><kbd>SHIFT</kbd><kbd>CTRL</kbd><span>throttle</span></div>
+        <div class="ctrl-sep"></div>
+        <div class="ctrl-group"><kbd>W</kbd><kbd>S</kbd><span>pitch</span></div>
+        <div class="ctrl-group"><kbd>A</kbd><kbd>D</kbd><span>roll</span></div>
+        <div class="ctrl-group"><kbd>Q</kbd><kbd>E</kbd><span>yaw</span></div>
+        <div class="ctrl-sep"></div>
+        <div class="ctrl-group highlight"><kbd>SPACE</kbd><span>boost</span></div>
+        <div class="ctrl-group highlight"><kbd>G</kbd><span>gear</span></div>
+        <div class="ctrl-group"><kbd>B</kbd><span>brake</span></div>
+        <div class="ctrl-sep"></div>
+        <div class="ctrl-group"><kbd>T</kbd><span>air</span></div>
+        <div class="ctrl-group"><kbd>R</kbd><span>reset</span></div>
       </div>
 
       <aside id="settings" aria-hidden="true">
