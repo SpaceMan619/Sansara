@@ -136,7 +136,14 @@ async function boot() {
     geoRevision: geoFrame.revision
   }
 
-  const atmosphere = createAtmosphereSystem({ renderer, scene, camera, geoFrame })
+  const atmosphere = createAtmosphereSystem({
+    renderer,
+    scene,
+    camera,
+    geoFrame,
+    flightMode,
+    resolutionScale: flightMode ? 0.65 : 0.75
+  })
   let lastBenchmarkUpdateMs = -Infinity
   let lastFrameMs = null
   let disposed = false
@@ -252,6 +259,9 @@ async function boot() {
 
   // Hook up Settings Drawer Controls
   const qualitySelect = document.querySelector("#qualitySelect")
+  if (qualitySelect && flightMode) {
+    qualitySelect.value = "0.65"
+  }
   qualitySelect?.addEventListener("change", e => {
     const scale = parseFloat(e.target.value)
     if (atmosphere.cloudEffect) {

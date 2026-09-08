@@ -5,8 +5,9 @@ import { FlightSound } from "../generated/flightSound.js"
 import { terrainHeight, terrainNormal, isRunwaySurface, WATER_LEVEL } from "../generated/terrainField.js"
 import { createFlightBridge } from "./flightBridge.js"
 import { createFlightPose } from "../contracts.js"
+import { computeCloudVeilOpacity } from "./cloudVeil.js"
 
-const base = `${import.meta.env.BASE_URL}legacy/`
+const base = `${import.meta.env?.BASE_URL ?? "./"}legacy/`
 
 export async function createFlightScene(canvas, camera, status, takeoffButton, airButton) {
   const scene = new Scene()
@@ -20,10 +21,12 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
   let paused = false
   let demoSeconds = null
   const demoKeys = new Set(["ShiftLeft", "Space"])
+  let currentVeilOpacity = 0
 
   // Query full instrument and HUD elements
   const ui = {
     hud: document.querySelector("#hud"),
+    veil: document.querySelector("#cloud-veil"),
     speed: document.querySelector("#speed"),
     altitude: document.querySelector("#altitude"),
     vertical: document.querySelector("#vertical"),
@@ -66,6 +69,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
       if (type === "crash") showNotice(`AIRFRAME LOST · ${detail?.reason?.toUpperCase() || "CRASH"} · RESETTING`, 3000)
       if (type === "reset") {
         sound.resetState({ onGround: true })
+        resetVeil()
         showNotice("FLIGHT RESET")
       }
       if (type === "landed") {
@@ -95,11 +99,19 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     ui.settings.setAttribute("aria-hidden", String(!open))
   }
 
+  function resetVeil() {
+    if (ui.veil) {
+      ui.veil.style.opacity = "0"
+      currentVeilOpacity = 0
+    }
+  }
+
   function startSound() { sound.start().catch(() => {}) }
 
   function demoTakeoff() {
     bridge.reset()
     sound.resetState({ onGround: true })
+    resetVeil()
     clearKeys()
     frameCamera(camera)
     demoKeys.delete("KeyS")
@@ -139,6 +151,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
       if (!event.repeat) {
         bridge.reset()
         sound.resetState({ onGround: true })
+        resetVeil()
         frameCamera(camera)
         showNotice("FLIGHT RESET")
       }
@@ -186,6 +199,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     ui.airStart?.removeEventListener("click", quickAirStart)
     ui.settingsButton?.removeEventListener("click", toggleSettings)
     ui.closeSettings?.removeEventListener("click", toggleSettings)
+    resetVeil()
     sound.dispose()
     bridge.dispose()
     const textures = new Set()
@@ -284,6 +298,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     if (Math.abs(p.x) > 5500 || Math.abs(p.z) > 5500) {
       bridge.reset()
       sound.resetState({ onGround: true })
+      resetVeil()
       demoSeconds = null
       frameCamera(camera)
       showNotice("REGION BOUNDARY · RETURNED TO RUNWAY", 2600)
@@ -323,6 +338,15 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
       const pitchPx = Math.min(24, Math.max(-24, euler.x * 34)).toFixed(1)
       ui.horizon.style.transform = `translate(-50%,-50%) rotate(${rollDeg}deg) translateY(${pitchPx}px)`
     }
+
+    // Cloud cockpit fog / veil update
+    if (ui.veil) {
+      const targetOpacity = computeCloudVeilOpacity(camera.position.x, camera.position.y, camera.position.z)
+      if (Math.abs(targetOpacity - currentVeilOpacity) > 0.008 || (targetOpacity === 0 && currentVeilOpacity !== 0)) {
+        currentVeilOpacity = targetOpacity
+        ui.veil.style.opacity = currentVeilOpacity > 0.005 ? currentVeilOpacity.toFixed(2) : "0"
+      }
+    }
   }
 
   window.addEventListener("keydown", keyDown)
@@ -337,6 +361,7 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
   ui.resetFlight?.addEventListener("click", () => {
     bridge.reset()
     sound.resetState({ onGround: true })
+    resetVeil()
     frameCamera(camera)
     showNotice("FLIGHT RESET")
     toggleSettings(false)
@@ -365,3 +390,5 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     bridge
   }
 }
+
+export { computeCloudVeilOpacity } from "./cloudVeil.js"

@@ -10,6 +10,7 @@
   <body>
     <main id="app">
       <canvas id="viewport" tabindex="0" aria-label="Pale Horizon interactive flight and atmosphere scene"></canvas>
+      <div id="cloud-veil" aria-hidden="true"></div>
 
       <div id="loading" role="status" aria-live="polite">
         <div class="load-rule"></div>
@@ -63,6 +64,7 @@
             <label>Cloud Quality
               <select id="qualitySelect">
                 <option value="0.5">Performance (0.50x)</option>
+                <option value="0.65">Flight (0.65x)</option>
                 <option value="0.75" selected>Balanced (0.75x)</option>
                 <option value="1.0">High (1.00x)</option>
               </select>

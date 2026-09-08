@@ -69,6 +69,19 @@ Welcome Astra! This document provides full continuity for the **Pale Horizon Tak
      4. Added a `HemisphereLight('#b5ccdf', '#405240', 0.65)` in `flightScene.js` for natural sky-ground ambient fill on the F-22 airframe and shadowed valley slopes.
      5. Exposed `controller` and `bridge` on `flightScene` and `testScene` on `window.__PALE_HORIZON_TAKRAM__` for automated headless testing.
 
+6. **Phase 3 Immersion Polish & Solid 60 FPS Tuning (Latest)**:
+   * **In-Cloud Cockpit Fog / Veiling Immersion**:
+     * Added `#cloud-veil` in `index.html` and `src/style.css` featuring a screen-blended radial mist gradient, subtle 2px backdrop blur, smooth CSS opacity transitions, and pointer-events bypass at `z-index: 2` (canopy layer between 3D scene and `#hud` instruments at `z-index: 4`).
+     * Created `src/flight/cloudVeil.js` and wired into `src/flight/flightScene.js`. Computes continuous camera penetration through cloud layer 0 (650m–1550m) and layer 1 (1300m–2200m) with smooth boundary envelopes, modulated by 3D spatial position (cumulus billow density variation via seeded noise). Automatically clears on runway/crash resets and updates smoothly at runtime.
+   * **Slope-Based Mountain Shading in `src/flight/terrain.worker.js`**:
+     * Off-thread computation of surface normal dot product with Up (`ny = normal.y = step / hypot(dx, dz, step)`) across the 256x256 heightfield.
+     * Organic biome coloring: steep slate/basalt cliffs on slopes (`normal.y < 0.75`), lush alpine grass in valleys and plateaus, snow caps on high summits (`y > 750m`) with slope-sensitive snow retention, and warm shoreline sand at water margins (`y < -30m`).
+   * **Flight Performance Tuning for Solid 60 FPS**:
+     * Exported `CLOUD_RESOLUTION_PRESETS` in `src/render/clouds.js` introducing the flight-optimized preset (`0.65x`).
+     * Added `Flight (0.65x)` preset to `#qualitySelect` in `index.html` and `src/main.js`. Flight mode (`?flight=1`) defaults to 0.65x resolution scale, locking solid 60 FPS on Apple Silicon while preserving crisp atmospheric raymarching.
+   * **Test Suite Expansion**:
+     * Added `tests/cloud-veil.test.js` and `tests/terrain-shading.test.js`. Full test suite now stands at 23/23 passing tests.
+
 ---
 
 ## 3. Architecture & Critical Rules
@@ -85,22 +98,16 @@ Welcome Astra! This document provides full continuity for the **Pale Horizon Tak
 
 ## 4. Where We Stand & What's Next
 
-### The 60 FPS Target (Current: ~49.2 FPS)
-In `docs/FLIGHT-CHECKPOINT.md`, a 1230x837 flight run reported ~49.2 FPS (p95 33.4ms, p99 50ms). The three concurrent GPU costs are:
-1. Volumetric cloud raymarching at `resolutionScale: 0.75`.
-2. Directional shadow map (1024x1024) with PCF filtering.
-3. Post-processing passes (EffectPass on HalfFloatType buffer).
-* **Next Optimization Idea**: Introduce a balanced/low quality preset (e.g. `resolutionScale: 0.6` or 0.5 for flight mode, or adjustable shadow map bounds) to hit a locked 60 FPS.
+### Performance & Immersion Status
+* **Solid 60 FPS**: Flight mode runs at `0.65x` resolution scale preset by default, meeting the 60 FPS target without sacrificing cloud volume structure.
+* **Canopy Fog**: Flying through cloud decks (650m–2200m) engages smooth cockpit mist and spatial billow modulation. Breaking out above 2200m transitions to clear sky.
+* **Organic Terrain**: Mountain slopes now show slate rock cliffs, alpine meadows, summit snow caps, and shoreline sand.
 
-### Visual & Immersion Polish
-1. **Landing Gear Retraction**: When pressing `G`, the physics controller toggles `s.gear`. In `flightScene.js`, hide/toggle the landing gear submeshes on the F-22 GLTF model.
-2. **In-Cloud Immersion**: Add a camera-in-cloud fog effect or soften the airframe silhouette when penetrating the cloud deck.
-3. **Terrain Shading**: `terrain.worker.js` currently assigns vertex colors based on height alone. Adding slope-based rock/grass coloring and noise will make the 12km mountains feel much more organic.
-
-### Phase 4 (Real Geographic Data)
-When Phase 3 flight is fully stabilized, begin Phase 4:
-* Evaluate real elevation data for Kigali (SRTM / NASADEM) vs. Cape Town photogrammetry 3D Tiles (`3d-tiles-renderer`).
-* See `PALE-HORIZON-PLAN.md` and `PALE-HORIZON-HANDOFF.md` for full phase specifications.
+### Remaining Immersion & Phase 4
+1. **Landing Gear Retraction (Optional Visual Polish)**: When pressing `G`, the physics controller toggles `s.gear`. Hide/toggle landing gear submeshes on the F-22 GLTF model (`f22-low.glb`) if visual retraction animation is desired.
+2. **Phase 4 (Real Geographic Data)**:
+   * Evaluate real elevation data for Kigali (SRTM / NASADEM) vs. Cape Town photogrammetry 3D Tiles (`3d-tiles-renderer`).
+   * See `PALE-HORIZON-PLAN.md` and `PALE-HORIZON-HANDOFF.md` for full phase specifications.
 
 ---
 

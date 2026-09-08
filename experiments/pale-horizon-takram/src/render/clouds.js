@@ -40,10 +40,17 @@ export async function loadCloudAssets() {
     'shapeDetailTexture', 'turbulenceTexture', 'stbnTexture'].map((key, i) => [key, textures[i]]))
 }
 
-export function createCloudEffect(camera, geoFrame, sunDirection, atmosphereTextures, assets) {
+export const CLOUD_RESOLUTION_PRESETS = {
+  performance: 0.5,
+  flight: 0.65,
+  balanced: 0.75,
+  high: 1.0
+}
+
+export function createCloudEffect(camera, geoFrame, sunDirection, atmosphereTextures, assets, options = {}) {
   const effect = new CloudsEffect(camera)
   effect.qualityPreset = 'medium'
-  effect.resolutionScale = 0.75
+  effect.resolutionScale = options.resolutionScale ?? (options.flightMode ? CLOUD_RESOLUTION_PRESETS.flight : CLOUD_RESOLUTION_PRESETS.balanced)
   // Render every low-resolution pixel, then reproject and accumulate samples.
   // Upscaling is separate from temporal antialiasing; disabling both causes shimmer.
   effect.temporalUpscale = false

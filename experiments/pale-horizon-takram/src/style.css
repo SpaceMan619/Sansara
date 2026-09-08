@@ -25,6 +25,18 @@ button, a, select, input { outline-color: #f0d29e; }
   height: 100%;
   touch-action: none;
 }
+#cloud-veil {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(226, 236, 244, 0.72) 0%, rgba(192, 210, 226, 0.88) 100%);
+  opacity: 0;
+  transition: opacity .25s ease-out;
+  mix-blend-mode: screen;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 2;
+}
 
 /* Loading overlay */
 #loading {

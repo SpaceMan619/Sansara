@@ -48,7 +48,7 @@ function assignAtmosphereTextures(target, textures) {
 }
 
 export class AtmosphereSystem {
-  constructor({ renderer, scene, camera, geoFrame, date = DEFAULT_DATE }) {
+  constructor({ renderer, scene, camera, geoFrame, date = DEFAULT_DATE, resolutionScale, flightMode = false }) {
     assertPhaseOneAssetsAreLocal()
 
     this.renderer = renderer
@@ -56,6 +56,8 @@ export class AtmosphereSystem {
     this.camera = camera
     this.geoFrame = geoFrame
     this.date = date
+    this.flightMode = flightMode
+    this.resolutionScale = resolutionScale ?? (flightMode ? 0.65 : 0.75)
     this.disposed = false
     this.textures = null
     this.generator = null
@@ -148,7 +150,10 @@ export class AtmosphereSystem {
           return this
         }
         this.cloudEffect = createCloudEffect(this.camera, this.geoFrame,
-          this.sunDirection, this.textures, this.cloudAssets)
+          this.sunDirection, this.textures, this.cloudAssets, {
+            resolutionScale: this.resolutionScale,
+            flightMode: this.flightMode
+          })
         this.onCloudChange = () => {
           this.aerialPerspective.shadow = this.cloudEffect.atmosphereShadow
           this.aerialPerspective.shadowLength = this.cloudEffect.atmosphereShadowLength
