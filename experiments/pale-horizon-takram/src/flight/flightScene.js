@@ -6,7 +6,6 @@ import { terrainHeight, terrainNormal, isRunwaySurface, WATER_LEVEL } from "../g
 import { createFlightBridge } from "./flightBridge.js"
 import { createFlightPose } from "../contracts.js"
 import { computeCloudVeilOpacity } from "./cloudVeil.js"
-import { AircraftVFX } from "./aircraftVFX.js"
 
 const base = `${import.meta.env?.BASE_URL ?? "./"}legacy/`
 
@@ -26,7 +25,6 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
   let mixer = null
   let gearAction = null
   let gearProgress = 1.0 // 1.0 = deployed, 0.0 = retracted
-  let vfx = null
 
   // Query full instrument and HUD elements
   const ui = {
@@ -72,8 +70,13 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     noticeTimer = setTimeout(() => ui.notice.classList.remove("show"), ms)
   }
 
+  const RUNWAY_ELEVATION = 0.22
   const controller = new FlightController({
-    terrain: { heightAt: terrainHeight, normalAt: terrainNormal, surfaceAt: (x, z) => isRunwaySurface(x, z) ? "runway" : "rough" },
+    terrain: {
+      heightAt: (x, z) => isRunwaySurface(x, z) ? RUNWAY_ELEVATION : terrainHeight(x, z),
+      normalAt: terrainNormal,
+      surfaceAt: (x, z) => isRunwaySurface(x, z) ? "runway" : "rough"
+    },
     onEvent(type, detail) {
       if (type === "crash") showNotice(`AIRFRAME LOST · ${detail?.reason?.toUpperCase() || "CRASH"} · RESETTING`, 3000)
       if (type === "reset") {
@@ -224,8 +227,6 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     ui.settingsButton?.removeEventListener("click", toggleSettings)
     ui.closeSettings?.removeEventListener("click", toggleSettings)
     resetVeil()
-    vfx?.dispose()
-    vfx = null
     mixer?.stopAllAction()
     mixer = null
     gearAction = null
@@ -269,14 +270,32 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     water.position.y = WATER_LEVEL
     scene.add(water)
 
-    const runway = new Mesh(new BoxGeometry(72, .12, 1920), new MeshStandardMaterial({ color: "#414749", roughness: .85 }))
-    runway.position.set(0, -.045, -180)
+    const runway = new Mesh(
+      new BoxGeometry(72, 0.5, 1920),
+      new MeshStandardMaterial({
+        color: "#414749",
+        roughness: .85,
+        polygonOffset: true,
+        polygonOffsetFactor: -1.0,
+        polygonOffsetUnits: -4.0
+      })
+    )
+    runway.position.set(0, -0.03, -180)
     runway.receiveShadow = true
     scene.add(runway)
 
-    const stripes = new InstancedMesh(new BoxGeometry(1.8, .025, 26), new MeshStandardMaterial({ color: "#e5e0cf" }), 30)
+    const stripes = new InstancedMesh(
+      new BoxGeometry(1.8, 0.02, 26),
+      new MeshStandardMaterial({
+        color: "#e5e0cf",
+        polygonOffset: true,
+        polygonOffsetFactor: -2.0,
+        polygonOffsetUnits: -8.0
+      }),
+      30
+    )
     const matrix = new Matrix4()
-    for (let i = 0; i < 30; i++) stripes.setMatrixAt(i, matrix.makeTranslation(0, .03, -1060 + i * 60))
+    for (let i = 0; i < 30; i++) stripes.setMatrixAt(i, matrix.makeTranslation(0, 0.225, -1060 + i * 60))
     scene.add(stripes)
     stripes.receiveShadow = true
 
@@ -310,9 +329,6 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
       gearAction.paused = true
       syncGearInstant(controller.state.gear)
     }
-
-    // Aircraft VFX (twin afterburner plumes, shock diamonds, wingtip vapor)
-    vfx = new AircraftVFX(aircraft)
 
     // Hide loading screen when scene assets are built
     if (ui.loading) {
@@ -380,18 +396,6 @@ export async function createFlightScene(canvas, camera, status, takeoffButton, a
     const normalAccel = Math.abs(s.angularVelocity?.x ?? 0) * s.airspeed
     const bankFactor = s.onGround ? 1.0 : 1.0 / Math.max(0.2, Math.abs(Math.cos(euler.z)))
     const dynamicG = s.onGround ? 1.0 : Math.min(9.0, Math.max(0.2, bankFactor + normalAccel / 9.81))
-
-    // Update supersonic afterburner plumes & wingtip vapor ribbons
-    if (vfx) {
-      vfx.update({
-        dt: delta,
-        throttle: s.throttle,
-        afterburner: s.afterburner,
-        airspeed: s.airspeed,
-        gForce: dynamicG,
-        timeSeconds: elapsed
-      })
-    }
 
     sound.update({ dt: delta, throttle: s.throttle, rpm: s.enginePower, airspeed: s.airspeed, groundSpeed: s.forwardSpeed, afterburner: s.afterburner, onGround: s.onGround, verticalSpeed: s.verticalSpeed, crashed: s.crashed })
 

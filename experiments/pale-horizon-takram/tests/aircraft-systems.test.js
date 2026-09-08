@@ -1,8 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { Group, Vector3 } from "three"
 import { FlightController } from "../src/generated/flightController.js"
-import { AircraftVFX } from "../src/flight/aircraftVFX.js"
 
 test("landing gear interlocks: weight-on-wheels prevents toggle on runway", () => {
   const dummyTerrain = {
@@ -100,39 +98,4 @@ test("dynamic G-force calculation responds to normal pitch acceleration and bank
   // Hard pitch-up maneuver at 200 m/s with 0.25 rad/s pitch rate -> normalAccel = 50 m/s^2 -> ~6.1 G
   const pullUpG = calcG({ onGround: false, rollAngle: 0, pitchRate: 0.25, airspeed: 200 })
   assert.ok(pullUpG > 5.5 && pullUpG < 6.5)
-})
-
-test("aircraft VFX manages afterburner plumes, shock diamonds, and wingtip vapor", () => {
-  const aircraft = new Group()
-  const vfx = new AircraftVFX(aircraft)
-  assert.equal(vfx.root.name, "AircraftVFX")
-  assert.equal(aircraft.children.length, 1)
-
-  // Idle / zero throttle: afterburner hidden
-  vfx.update({ dt: 0.1, throttle: 0.2, afterburner: false, airspeed: 50, gForce: 1.0, timeSeconds: 1.0 })
-  assert.equal(vfx.leftOuter.visible, false)
-  assert.equal(vfx.rightOuter.visible, false)
-  assert.equal(vfx.leftVapor.visible, false)
-  assert.equal(vfx.rightVapor.visible, false)
-
-  // Full afterburner engaged: plumes activate with shock diamonds
-  for (let i = 0; i < 15; i++) {
-    vfx.update({ dt: 0.05, throttle: 1.0, afterburner: true, airspeed: 250, gForce: 1.2, timeSeconds: 2.0 + i * 0.05 })
-  }
-  assert.equal(vfx.leftOuter.visible, true)
-  assert.equal(vfx.rightOuter.visible, true)
-  assert.ok(vfx.currentABIntensity > 0.8)
-  assert.ok(vfx.tailLight.intensity > 1.0)
-
-  // High-G maneuver (> 2.2 G) at high airspeed: wingtip vapor ribbons engage
-  for (let i = 0; i < 20; i++) {
-    vfx.update({ dt: 0.05, throttle: 0.8, afterburner: false, airspeed: 180, gForce: 4.5, timeSeconds: 5.0 + i * 0.05 })
-  }
-  assert.equal(vfx.leftVapor.visible, true)
-  assert.equal(vfx.rightVapor.visible, true)
-  assert.ok(vfx.currentVaporIntensity > 0.2)
-
-  // Disposal cleans up materials and removes from scene
-  vfx.dispose()
-  assert.equal(aircraft.children.length, 0)
 })
