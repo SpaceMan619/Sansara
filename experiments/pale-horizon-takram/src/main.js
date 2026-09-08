@@ -6,88 +6,103 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer
-} from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+} from "three"
+import { OrbitControls } from "three/addons/controls/OrbitControls.js"
+import { getSunDirectionECEF } from "@takram/three-atmosphere"
 
-import { FrameBenchmark, formatBenchmarkSnapshot, isBenchmarkEnabled } from './bench/benchmark.js'
-import { createAtmosphereSystem } from './render/atmosphere.js'
-import { PROVIDER_MODE_NONE } from './contracts.js'
-import { GeoFrame } from './geo/geoFrame.js'
-import { createPhaseOneTestScene } from './render/testScene.js'
-import { sampleCloudTour } from './bench/cloudTour.js'
+import { FrameBenchmark, formatBenchmarkSnapshot, isBenchmarkEnabled } from "./bench/benchmark.js"
+import { createAtmosphereSystem } from "./render/atmosphere.js"
+import { PROVIDER_MODE_NONE } from "./contracts.js"
+import { GeoFrame } from "./geo/geoFrame.js"
+import { createPhaseOneTestScene } from "./render/testScene.js"
+import { sampleCloudTour } from "./bench/cloudTour.js"
 
-const canvas = document.querySelector('#viewport')
-const runtime = document.querySelector('#runtime')
-const benchmarkOutput = document.querySelector('#benchmark')
-const tourButton = document.querySelector('#tour')
-const tourStatus = document.querySelector('#tour-status')
+const canvas = document.querySelector("#viewport")
+const benchmarkOutput = document.querySelector("#benchmark-panel")
+const tourButton = document.querySelector("#tour")
+const modeLink = document.querySelector("#mode-link")
+const loadingEl = document.querySelector("#loading")
+const loadPhase = document.querySelector("#loadPhase")
 
 function createRenderer() {
-  const context = canvas.getContext('webgl2', {
+  const context = canvas.getContext("webgl2", {
     alpha: false,
     antialias: true,
     depth: true,
-    powerPreference: 'high-performance'
+    powerPreference: "high-performance"
   })
-  if (context == null) throw new Error('WebGL2 is required for this experiment.')
+  if (context == null) throw new Error("WebGL2 is required for this experiment.")
 
   const renderer = new WebGLRenderer({
     canvas,
     context,
     alpha: false,
     antialias: true,
-    powerPreference: 'high-performance'
+    powerPreference: "high-performance"
   })
   renderer.outputColorSpace = SRGBColorSpace
-  renderer.setClearColor(new Color('#dbe8e6'))
+  renderer.setClearColor(new Color("#10191d"))
   return { renderer, context }
 }
 
 async function boot() {
   const { renderer, context } = createRenderer()
-  const flightMode = new URLSearchParams(location.search).get('flight') === '1'
+  const flightMode = new URLSearchParams(location.search).get("flight") === "1"
   renderer.shadowMap.enabled = flightMode
   renderer.shadowMap.type = PCFShadowMap
   const camera = new PerspectiveCamera(52, 1, 0.1, 20000)
+
   let testScene
   try {
     if (flightMode) {
-      runtime.textContent = 'Loading aircraft and landscape…'
-      const { createFlightScene } = await import('./flight/flightScene.js')
-      testScene = await createFlightScene(canvas, camera, document.querySelector('#flight-status'), document.querySelector('#takeoff'), document.querySelector('#air-start'))
-    } else testScene = createPhaseOneTestScene()
+      if (loadPhase) loadPhase.textContent = "initializing flight scene…"
+      const { createFlightScene } = await import("./flight/flightScene.js")
+      testScene = await createFlightScene(
+        canvas,
+        camera,
+        null,
+        document.querySelector("#takeoff"),
+        document.querySelector("#air-start")
+      )
+    } else {
+      testScene = createPhaseOneTestScene()
+    }
   } catch (error) {
     renderer.dispose()
     throw error
   }
+
   const { scene } = testScene
   testScene.frameCamera(camera)
+
   const controls = new OrbitControls(camera, canvas)
   controls.target.set(0, 10, -13)
   controls.minDistance = 6
   controls.maxDistance = 250
   controls.maxPolarAngle = Math.PI * 0.49
   if (!flightMode) controls.update()
-  let touring = !flightMode && new URLSearchParams(location.search).get('tour') === '1'
-  tourButton.hidden = flightMode
-  document.querySelector('#flight-status').hidden = !flightMode
-  document.querySelector('#controls-help').textContent = flightMode
-    ? 'Click scene · Shift/Ctrl throttle · W/S pitch · A/D roll · Q/E rudder · Space boost · B brake · G gear · R reset · T air start · Tab worlds'
-    : 'Drag to orbit · scroll to zoom.'
-  const modeLink = document.querySelector('#mode-link')
-  modeLink.href = flightMode ? '?' : '?flight=1'
-  modeLink.textContent = flightMode ? 'Sky preview' : 'Pilot the F-22'
-  document.querySelector('#credits').hidden = !flightMode
+
+  let touring = !flightMode && new URLSearchParams(location.search).get("tour") === "1"
+  if (tourButton) tourButton.hidden = flightMode
+  if (modeLink) {
+    modeLink.href = flightMode ? "?" : "?flight=1"
+    modeLink.textContent = flightMode ? "Sky preview" : "Pilot the F-22"
+  }
+
   let tourSeconds = 0
   const tourTarget = new Vector3()
   const savedPosition = camera.position.clone()
   const savedTarget = controls.target.clone()
+
   function syncTourUI() {
     controls.enabled = !touring && !flightMode
-    tourButton.textContent = touring ? 'Return to runway' : 'Fly through clouds'
-    tourButton.setAttribute('aria-pressed', String(touring))
-    tourStatus.hidden = !touring
+    if (tourButton) {
+      tourButton.textContent = touring ? "Stop tour" : "Cloud tour"
+      tourButton.classList.toggle("active", touring)
+      tourButton.setAttribute("aria-pressed", String(touring))
+    }
   }
+
   function toggleTour() {
     touring = !touring
     tourSeconds = 0
@@ -103,6 +118,7 @@ async function boot() {
     syncTourUI()
   }
   syncTourUI()
+
   const geoFrame = new GeoFrame({
     latitudeDeg: -1.9441,
     longitudeDeg: 30.0619,
@@ -119,13 +135,14 @@ async function boot() {
     pixelRatio: 1,
     geoRevision: geoFrame.revision
   }
+
   const atmosphere = createAtmosphereSystem({ renderer, scene, camera, geoFrame })
   let lastBenchmarkUpdateMs = -Infinity
   let lastFrameMs = null
   let disposed = false
   let ready = false
 
-  if (benchmark.enabled) benchmarkOutput.hidden = false
+  if (benchmark.enabled && benchmarkOutput) benchmarkOutput.hidden = false
 
   function handleResize() {
     const width = Math.max(1, canvas.clientWidth)
@@ -140,11 +157,6 @@ async function boot() {
     frameContext.widthPx = framebufferSize.x
     frameContext.heightPx = framebufferSize.y
     frameContext.pixelRatio = renderer.getPixelRatio()
-    runtime.textContent = [
-      `WebGL2 · provider ${PROVIDER_MODE_NONE}`,
-      `framebuffer ${framebufferSize.x}×${framebufferSize.y}`,
-      'axes X east / Y up / Z south'
-    ].join(' · ')
   }
 
   function render(timeMs) {
@@ -160,18 +172,14 @@ async function boot() {
     testScene.update(frameContext.elapsedSeconds, deltaSeconds)
     if (touring) {
       tourSeconds += deltaSeconds
-      const stage = sampleCloudTour(tourSeconds, camera.position, tourTarget)
+      sampleCloudTour(tourSeconds, camera.position, tourTarget)
       camera.lookAt(tourTarget)
       camera.updateMatrixWorld()
-      // Status updates once per second, not once per rendered frame.
-      if (Math.floor(tourSeconds) !== Math.floor(tourSeconds - deltaSeconds)) {
-        tourStatus.textContent = `${stage} · ${Math.round(camera.position.y)} m above origin · ${Math.floor(tourSeconds)} s`
-      }
     }
     atmosphere.update(frameContext)
     atmosphere.render(deltaSeconds)
 
-    if (benchmark.enabled && timeMs - lastBenchmarkUpdateMs >= 5000) {
+    if (benchmark.enabled && benchmarkOutput && timeMs - lastBenchmarkUpdateMs >= 2000) {
       benchmarkOutput.textContent = formatBenchmarkSnapshot(benchmark.snapshot(timeMs))
       lastBenchmarkUpdateMs = timeMs
     }
@@ -195,24 +203,24 @@ async function boot() {
     if (disposed) return
     disposed = true
     renderer.setAnimationLoop(null)
-    window.removeEventListener('resize', handleResize)
-    window.removeEventListener('pagehide', handlePageHide)
-    window.removeEventListener('pageshow', handleResume)
-    document.removeEventListener('visibilitychange', handleResume)
+    window.removeEventListener("resize", handleResize)
+    window.removeEventListener("pagehide", handlePageHide)
+    window.removeEventListener("pageshow", handleResume)
+    document.removeEventListener("visibilitychange", handleResume)
     atmosphere.dispose()
     controls.dispose()
-    tourButton.removeEventListener('click', toggleTour)
+    tourButton?.removeEventListener("click", toggleTour)
     testScene.dispose()
-    // The asynchronous LUT generator must finish before its GL context is released.
     atmosphere.ready.then(() => renderer.dispose(), () => renderer.dispose())
   }
 
   handleResize()
-  window.addEventListener('resize', handleResize)
-  window.addEventListener('pagehide', handlePageHide)
-  window.addEventListener('pageshow', handleResume)
-  document.addEventListener('visibilitychange', handleResume)
-  runtime.textContent = 'Generating Takram atmosphere LUTs locally…'
+  window.addEventListener("resize", handleResize)
+  window.addEventListener("pagehide", handlePageHide)
+  window.addEventListener("pageshow", handleResume)
+  document.addEventListener("visibilitychange", handleResume)
+
+  if (loadPhase) loadPhase.textContent = "generating Takram atmosphere LUTs…"
 
   try {
     await atmosphere.ready
@@ -224,16 +232,77 @@ async function boot() {
 
   handleResize()
   ready = true
-  if (flightMode) {
-    document.querySelector('#takeoff').disabled = false
-    document.querySelector('#air-start').disabled = false
+
+  // If not flight mode, dismiss loading screen here
+  if (!flightMode && loadingEl) {
+    loadingEl.classList.add("hide")
+    setTimeout(() => { if (loadingEl) loadingEl.hidden = true }, 850)
   }
-  tourButton.disabled = false
-  tourButton.addEventListener('click', toggleTour)
-  runtime.hidden = !benchmark.enabled
+
+  const takeoffBtn = document.querySelector("#takeoff")
+  const airStartBtn = document.querySelector("#air-start")
+  if (flightMode) {
+    if (takeoffBtn) takeoffBtn.disabled = false
+    if (airStartBtn) airStartBtn.disabled = false
+  }
+  if (tourButton) {
+    tourButton.disabled = false
+    tourButton.addEventListener("click", toggleTour)
+  }
+
+  // Hook up Settings Drawer Controls
+  const qualitySelect = document.querySelector("#qualitySelect")
+  qualitySelect?.addEventListener("change", e => {
+    const scale = parseFloat(e.target.value)
+    if (atmosphere.cloudEffect) {
+      atmosphere.cloudEffect.resolutionScale = scale
+      atmosphere.resetHistory()
+    }
+  })
+
+  const exposureInput = document.querySelector("#exposureInput")
+  const exposureOut = document.querySelector("#exposureOut")
+  exposureInput?.addEventListener("input", e => {
+    const val = parseFloat(e.target.value)
+    renderer.toneMappingExposure = val
+    if (exposureOut) exposureOut.textContent = val.toFixed(2)
+  })
+
+  const sunTimeInput = document.querySelector("#sunTimeInput")
+  const sunTimeOut = document.querySelector("#sunTimeOut")
+  sunTimeInput?.addEventListener("input", e => {
+    const hour = parseFloat(e.target.value)
+    const hStr = String(Math.floor(hour)).padStart(2, "0")
+    const mStr = hour % 1 !== 0 ? "30" : "00"
+    if (sunTimeOut) sunTimeOut.textContent = `${hStr}:${mStr}`
+    const date = new Date(`2026-09-07T${hStr}:${mStr}:00+02:00`)
+    atmosphere.date = date
+    atmosphere.sunDirection = getSunDirectionECEF(date, new Vector3())
+    atmosphere.applyGeoFrame()
+    if (atmosphere.cloudEffect) atmosphere.cloudEffect.sunDirection.copy(atmosphere.sunDirection)
+    atmosphere.updateLights()
+  })
+
+  const cloudDensityInput = document.querySelector("#cloudDensityInput")
+  const cloudDensityOut = document.querySelector("#cloudDensityOut")
+  cloudDensityInput?.addEventListener("input", e => {
+    const val = parseFloat(e.target.value)
+    if (cloudDensityOut) cloudDensityOut.textContent = val.toFixed(2)
+    if (atmosphere.cloudEffect) {
+      atmosphere.cloudEffect.coverage = val
+      atmosphere.resetHistory()
+    }
+  })
+
+  const audioSelect = document.querySelector("#audioSelect")
+  audioSelect?.addEventListener("change", e => {
+    const on = e.target.value === "on"
+    testScene.sound?.setEnabled(on)
+  })
+
   handleResume()
 
-  const debugInfo = context.getExtension('WEBGL_debug_renderer_info')
+  const debugInfo = context.getExtension("WEBGL_debug_renderer_info")
   const device = {
     contextVersion: context.getParameter(context.VERSION),
     shadingLanguageVersion: context.getParameter(context.SHADING_LANGUAGE_VERSION),
@@ -263,8 +332,11 @@ async function boot() {
 }
 
 boot().catch(error => {
-  runtime.hidden = false
-  runtime.classList.add('fatal')
-  runtime.textContent = error instanceof Error ? error.message : String(error)
-  document.body.dataset.runtimeError = runtime.textContent
+  if (loadingEl) loadingEl.hidden = true
+  const notice = document.querySelector("#notice")
+  if (notice) {
+    notice.textContent = `FATAL: ${error instanceof Error ? error.message : String(error)}`
+    notice.classList.add("show")
+  }
+  console.error("Boot error:", error)
 })

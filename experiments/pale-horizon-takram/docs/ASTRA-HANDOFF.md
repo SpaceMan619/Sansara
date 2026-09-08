@@ -37,15 +37,24 @@ Welcome Astra! This document provides full continuity for the **Pale Horizon Tak
    * Cloud decks brought closer (650m and 1300m above local ground, 900m thickness) for depth.
    * Patched cloud resolve shader to bypass history when `temporalAlpha >= 0.999` to solve black ghosting on high-altitude resets.
 
-3. **Latest Work (Quick Air Start & Testing)**:
-   * **Quick Air Start**: Added `bridge.airStart({ altitude: 1350, speed: 190 })` to spawn immediately in mid-air at 684 km/h approaching the 1300m cloud deck.
-   * **Controls**:
-     * UI button: `Air start (Cloud deck)`.
-     * URL query: `?flight=1&air=1` or `?flight=1&quick=1`.
-     * Keyboard hotkey: Press `T` anytime to trigger instant airborne launch.
-     * Keyboard hotkey: Press `R` to reset to the runway.
-     * Normal controls: `W/S` pitch, `A/D` roll, `Q/E` rudder, `Shift/Ctrl` throttle, `Space` afterburner boost, `B` brake, `G` gear.
-   * **Tests**: 16/16 tests passing in `node --test tests/*.test.js`.
+3. **Commit `380e66a` (Quick Air Start & Testing)**:
+   * Added `bridge.airStart({ altitude: 1350, speed: 190 })` to spawn immediately in mid-air at 684 km/h approaching the 1300m cloud deck.
+   * UI button `Air start (Cloud deck)`, query `?air=1`, hotkey `T`. 16 tests passing.
+
+4. **Latest Work (Full HUD & Instrument Port)**:
+   * Ported the complete visual UI and stylesheet (`src/style.css`) from legacy Pale Horizon:
+     * **Header**: Topline bar with `← Sansara`, `PALE HORIZON PH-01`, action buttons (`Air start`, `Takeoff demo`, `Cloud tour`, `Pilot the F-22`), and `F1 / settings`.
+     * **Flight Instruments (`#hud`)**:
+       * `AIRSPEED`: calibrated in Knots (`KT`).
+       * `RAD ALT`: radar altimeter / terrain clearance in Feet (`FT`).
+       * `VERT`: vertical speed rate in Feet/min (`FPM`).
+       * `THROTTLE`: percent with dynamic amber fill bar (`%`).
+       * `STATE`: `GROUND` / `AIR` / `STALL` / `CRASHED` and `GEAR DOWN` / `GEAR UP`.
+     * **Artificial Horizon Reticle (`#horizon`)**: Animated pitch & roll crosshairs banking and tilting with the F-22 airframe orientation in real time.
+     * **Center Notice Popup (`#notice`)**: Glowing telemetry alerts for stalls, air starts, gear changes, touchdowns, and crashes.
+     * **Bottom Controls Bar (`#controls`)**: Clean key legend pill matching the original aesthetic.
+     * **Settings Drawer (`#settings`)**: Flyout menu (F1 / button) with real-time controls for Cloud Quality resolution scale, Exposure, Sun hour angle, Cloud density, Audio toggle, and Flight reset.
+     * **Loading Screen**: Elegant Bodoni / Didot branded splash overlay with progress indicator that fades out smoothly once WebGL assets are generated.
 
 ---
 

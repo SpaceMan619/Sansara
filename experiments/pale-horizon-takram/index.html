@@ -3,118 +3,104 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light" />
-    <title>Pale Horizon — Sky and Clouds Preview</title>
-    <style>
-      :root {
-        color: #14252b;
-        background: #dbe8e6;
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-          "Segoe UI", sans-serif;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      html,
-      body,
-      #app {
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        overflow: hidden;
-      }
-
-      body {
-        background: #dbe8e6;
-      }
-
-      #viewport {
-        display: block;
-        width: 100%;
-        height: 100%;
-        touch-action: none;
-      }
-
-      .panel {
-        position: fixed;
-        top: 18px;
-        left: 18px;
-        z-index: 1;
-        max-width: min(430px, calc(100vw - 36px));
-        padding: 14px 16px;
-        border: 1px solid rgb(255 255 255 / 55%);
-        border-radius: 12px;
-        background: rgb(245 249 248 / 82%);
-        box-shadow: 0 12px 36px rgb(20 37 43 / 12%);
-        backdrop-filter: blur(14px);
-      }
-
-      h1 {
-        margin: 0 0 5px;
-        font-size: 15px;
-        font-weight: 650;
-        letter-spacing: 0.02em;
-      }
-
-      p {
-        margin: 0;
-        font-size: 12px;
-        line-height: 1.45;
-      }
-
-      #runtime {
-        margin-top: 8px;
-        color: #3c555d;
-        font-variant-numeric: tabular-nums;
-      }
-
-      button {
-        margin: 8px 0;
-        padding: 7px 11px;
-        border: 1px solid rgb(20 37 43 / 25%);
-        border-radius: 6px;
-        background: rgb(255 255 255 / 65%);
-        color: inherit;
-        font: inherit;
-        font-size: 12px;
-        cursor: pointer;
-      }
-
-      #benchmark {
-        margin-top: 10px;
-        padding-top: 10px;
-        border-top: 1px solid rgb(20 37 43 / 12%);
-        white-space: pre-line;
-      }
-
-      #benchmark[hidden] {
-        display: none;
-      }
-
-      .fatal {
-        color: #8e2e20;
-      }
-    </style>
+    <meta name="theme-color" content="#10191d" />
+    <title>Pale Horizon — Sansara Flight Lab</title>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <main id="app">
       <canvas id="viewport" tabindex="0" aria-label="Pale Horizon interactive flight and atmosphere scene"></canvas>
-      <section class="panel" aria-live="polite">
-        <h1>Pale Horizon / Sky and Clouds</h1>
-        <p id="controls-help">Drag to orbit · scroll to zoom.</p>
-        <p><a id="mode-link" href="?flight=1">Pilot the F-22</a></p>
-        <p id="flight-status" hidden></p>
-        <button id="takeoff" type="button" hidden disabled>Demo takeoff</button>
-        <button id="air-start" type="button" hidden disabled>Air start (Cloud deck)</button>
-        <p id="credits" hidden>F-22 by NLM · <a href="./legacy/ATTRIBUTION.md" target="_blank">CC BY 4.0 / credits</a></p>
-        <button id="tour" type="button" disabled aria-pressed="false">Fly through clouds</button>
-        <p id="tour-status" hidden></p>
-        <p id="runtime">Starting WebGL2…</p>
-        <p id="benchmark" hidden></p>
+
+      <div id="loading" role="status" aria-live="polite">
+        <div class="load-rule"></div>
+        <p>FLIGHT LAB / PH–01</p>
+        <h1>Pale Horizon</h1>
+        <span id="loadPhase">generating atmosphere & volumetric clouds…</span>
+      </div>
+
+      <header class="topline">
+        <a id="back" href="../../../rooms.html?travel=1&current=paleHorizon">← Sansara</a>
+        <span class="brand">PALE HORIZON <i>PH–01</i></span>
+        <div class="topline-actions">
+          <button id="air-start" class="action-btn" type="button" hidden disabled>Air start</button>
+          <button id="takeoff" class="action-btn" type="button" hidden disabled>Takeoff demo</button>
+          <button id="tour" class="action-btn" type="button" hidden disabled>Cloud tour</button>
+          <a id="mode-link" class="action-btn" href="?flight=1">Pilot the F-22</a>
+          <button id="settingsButton" class="action-btn" type="button" aria-label="Open settings">F1 / settings</button>
+        </div>
+      </header>
+
+      <section id="hud" aria-label="Flight instruments" hidden>
+        <div class="readout"><span>AIRSPEED</span><strong id="speed">000</strong><small>KT</small></div>
+        <div class="readout"><span>RAD ALT</span><strong id="altitude">0000</strong><small>FT</small></div>
+        <div class="readout"><span>VERT</span><strong id="vertical">+000</strong><small>FPM</small></div>
+        <div class="readout throttle"><span>THROTTLE</span><strong id="throttle">00</strong><small>%</small><i><b id="throttleBar"></b></i></div>
+        <div class="readout state"><span>STATE</span><strong id="state">GROUND</strong><small id="gearState">GEAR DOWN</small></div>
       </section>
-      <noscript>This harness requires JavaScript.</noscript>
+
+      <div id="horizon" aria-hidden="true" hidden><i class="left"></i><b></b><i class="right"></i><span></span></div>
+      <div id="notice" role="status" aria-live="polite"></div>
+
+      <div id="controls" hidden>
+        <span><b>SHIFT / CTRL</b> throttle</span>
+        <span><b>W/S · ↑/↓</b> pitch</span>
+        <span><b>A/D · ←/→</b> roll</span>
+        <span><b>Q/E</b> yaw</span>
+        <span><b>SPACE</b> afterburner</span>
+        <span><b>B</b> brake · <b>G</b> gear</span>
+        <span><b>T</b> air start · <b>R</b> runway</span>
+        <span><b>TAB</b> worlds</span>
+      </div>
+
+      <aside id="settings" aria-hidden="true">
+        <div class="panel-head">
+          <div><small>PH–01</small><h2>Flight setup</h2></div>
+          <button id="closeSettings" type="button" aria-label="Close settings">×</button>
+        </div>
+        <div class="panel-scroll">
+          <section>
+            <h3>Display</h3>
+            <label>Cloud Quality
+              <select id="qualitySelect">
+                <option value="0.5">Performance (0.50x)</option>
+                <option value="0.75" selected>Balanced (0.75x)</option>
+                <option value="1.0">High (1.00x)</option>
+              </select>
+            </label>
+            <label>Exposure <output id="exposureOut">2.50</output>
+              <input id="exposureInput" type="range" min="1.0" max="4.5" step="0.1" value="2.5">
+            </label>
+          </section>
+          <section>
+            <h3>Environment</h3>
+            <label>Sun Hour <output id="sunTimeOut">10:00</output>
+              <input id="sunTimeInput" type="range" min="6" max="18" step="0.5" value="10">
+            </label>
+            <label>Cloud Density <output id="cloudDensityOut">0.40</output>
+              <input id="cloudDensityInput" type="range" min="0.1" max="0.8" step="0.05" value="0.4">
+            </label>
+          </section>
+          <section>
+            <h3>Audio</h3>
+            <label>Engine Sound
+              <select id="audioSelect">
+                <option value="on" selected>On</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+          </section>
+          <div class="panel-actions">
+            <button id="resetFlight" type="button">Reset flight (R)</button>
+            <button id="quickAirBtn" type="button">Air start (T)</button>
+          </div>
+        </div>
+      </aside>
+
+      <div id="benchmark-panel" hidden></div>
+
+      <footer>
+        <a href="./legacy/ATTRIBUTION.md" target="_blank" rel="noreferrer">F-22 Raptor Free · NLM · CC BY 4.0 / credits</a>
+      </footer>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
