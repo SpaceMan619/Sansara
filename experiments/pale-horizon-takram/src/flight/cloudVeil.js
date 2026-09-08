@@ -26,11 +26,14 @@ export function computeCloudVeilOpacity(x, y, z) {
   // Layer 1: 1300m – 2200m (900m thickness, 180m entry/exit boundary blend)
   const p1 = smooth01((y - 1300) / 180) * smooth01((2200 - y) / 180)
 
-  const altitudePen = Math.max(p0, p1)
+  // Optical transmittance union across overlapping cloud decks
+  const altitudePen = clamp01(p0 + p1 - p0 * p1)
   if (altitudePen <= 0.001) return 0
 
-  // Spatial volume modulation (cumulus billows and pockets)
-  const billow = 0.70 + 0.22 * noise2(x * 0.0006, z * 0.0006) + 0.08 * noise2(x * 0.0018, z * 0.0018)
+  // 3D spatial volume modulation (cumulus billows, wisps, and pockets)
+  const billow = 0.70
+    + 0.20 * noise2(x * 0.0006 + y * 0.0020, z * 0.0006 - y * 0.0015)
+    + 0.10 * noise2(x * 0.0018 - y * 0.0050, z * 0.0018 + y * 0.0040)
   const density = clamp01(billow)
 
   return Math.min(0.90, altitudePen * (0.35 + 0.65 * density))

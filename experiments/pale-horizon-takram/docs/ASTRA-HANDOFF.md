@@ -72,15 +72,19 @@ Welcome Astra! This document provides full continuity for the **Pale Horizon Tak
 6. **Phase 3 Immersion Polish & Solid 60 FPS Tuning (Latest)**:
    * **In-Cloud Cockpit Fog / Veiling Immersion**:
      * Added `#cloud-veil` in `index.html` and `src/style.css` featuring a screen-blended radial mist gradient, subtle 2px backdrop blur, smooth CSS opacity transitions, and pointer-events bypass at `z-index: 2` (canopy layer between 3D scene and `#hud` instruments at `z-index: 4`).
-     * Created `src/flight/cloudVeil.js` and wired into `src/flight/flightScene.js`. Computes continuous camera penetration through cloud layer 0 (650m–1550m) and layer 1 (1300m–2200m) with smooth boundary envelopes, modulated by 3D spatial position (cumulus billow density variation via seeded noise). Automatically clears on runway/crash resets and updates smoothly at runtime.
-   * **Slope-Based Mountain Shading in `src/flight/terrain.worker.js`**:
+     * Created `src/flight/cloudVeil.js` and wired into `src/flight/flightScene.js`. Computes continuous camera penetration through cloud layer 0 (650m–1550m) and layer 1 (1300m–2200m) with smooth boundary envelopes and optical transmittance union (`clamp01(p0 + p1 - p0 * p1)`) eliminating artificial opacity dips in the 1300m–1550m overlap region.
+     * True 3D spatial volume modulation: integrates camera altitude `y` with horizontal coordinates `(x, z)` via tuned frequency noise, so vertical climbs and descents encounter genuine 3D cumulus billows, wisps, and pockets.
+     * Automatically clears on runway/crash resets and boundary teleportations.
+   * **Slope-Based Mountain Shading in `src/flight/terrain.worker.js` & `src/flight/terrainColor.js`**:
      * Off-thread computation of surface normal dot product with Up (`ny = normal.y = step / hypot(dx, dz, step)`) across the 256x256 heightfield.
-     * Organic biome coloring: steep slate/basalt cliffs on slopes (`normal.y < 0.75`), lush alpine grass in valleys and plateaus, snow caps on high summits (`y > 750m`) with slope-sensitive snow retention, and warm shoreline sand at water margins (`y < -30m`).
+     * Extracted modular pure function `computeTerrainBiomeColor` in `src/flight/terrainColor.js` with allocation-free scratch buffer support for maximum Web Worker throughput.
+     * Organic biome coloring: steep slate/basalt cliffs on slopes (`normal.y < 0.75`), lush alpine grass in valleys and high plateaus (`normal.y >= 0.75`), snow caps on high summits (`y > 750m`) with slope-sensitive snow retention (sheds on sheer vertical rock faces `normal.y <= 0.50`), and warm shoreline sand at water margins (`y < -30m`).
    * **Flight Performance Tuning for Solid 60 FPS**:
      * Exported `CLOUD_RESOLUTION_PRESETS` in `src/render/clouds.js` introducing the flight-optimized preset (`0.65x`).
      * Added `Flight (0.65x)` preset to `#qualitySelect` in `index.html` and `src/main.js`. Flight mode (`?flight=1`) defaults to 0.65x resolution scale, locking solid 60 FPS on Apple Silicon while preserving crisp atmospheric raymarching.
+     * Bound settings drawer `#qualitySelect` and supported `?quality=` URL parameter with real-time history buffer resets.
    * **Test Suite Expansion**:
-     * Added `tests/cloud-veil.test.js` and `tests/terrain-shading.test.js`. Full test suite now stands at 23/23 passing tests.
+     * Added `tests/cloud-veil.test.js`, `tests/terrain-shading.test.js`, and `tests/flight-tuning.test.js`. Full test suite now stands at 31/31 passing tests across 8 suites, testing real production modules without duplicate mock implementations.
 
 ---
 

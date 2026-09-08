@@ -26,9 +26,11 @@ test("cloud veil opacity smoothly penetrates layer 0 (650m-1550m) and layer 1 (1
   assert.ok(op800 > op700, "opacity should increase deeper in layer 0")
   assert.ok(op1000 >= 0.6, "core of layer 0 should have substantial opacity")
 
-  // Overlap region around 1400m
+  // Overlap region around 1400m - 1425m
   const op1400 = computeCloudVeilOpacity(0, 1400, 0)
-  assert.ok(op1400 >= 0.6, "overlap region between layers 0 and 1 should be fully veiled")
+  const op1425 = computeCloudVeilOpacity(0, 1425, 0)
+  assert.ok(op1400 >= 0.6, "overlap region at 1400m should be veiled")
+  assert.ok(op1425 >= 0.6, "overlap midpoint at 1425m should maintain dense veil without artificial dip")
 
   // Core of layer 1 (around 1750m)
   const op1750 = computeCloudVeilOpacity(0, 1750, 0)
@@ -54,4 +56,15 @@ test("cloud veil opacity modulates based on horizontal position within cloud vol
   const min = Math.min(...samples)
   const max = Math.max(...samples)
   assert.ok(max - min > 0.1, `should exhibit spatial density variation (max ${max}, min ${min})`)
+})
+
+test("cloud veil opacity modulates 3D spatial density across vertical ascents", () => {
+  // Sample multiple altitudes within the core cloud deck where envelope penetration is 1.0
+  const vertSamples = []
+  for (let y = 950; y <= 1150; y += 25) {
+    vertSamples.push(computeCloudVeilOpacity(0, y, 0))
+  }
+  const min = Math.min(...vertSamples)
+  const max = Math.max(...vertSamples)
+  assert.ok(max - min > 0.005, `vertical climb should encounter 3D billow variation (diff ${max - min})`)
 })

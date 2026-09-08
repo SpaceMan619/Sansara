@@ -47,7 +47,10 @@ function createRenderer() {
 
 async function boot() {
   const { renderer, context } = createRenderer()
-  const flightMode = new URLSearchParams(location.search).get("flight") === "1"
+  const searchParams = new URLSearchParams(location.search)
+  const flightMode = searchParams.get("flight") === "1"
+  const qualityParam = parseFloat(searchParams.get("quality"))
+  const initialResolutionScale = !isNaN(qualityParam) ? qualityParam : (flightMode ? 0.65 : 0.75)
   renderer.shadowMap.enabled = flightMode
   renderer.shadowMap.type = PCFShadowMap
   const camera = new PerspectiveCamera(52, 1, 0.1, 20000)
@@ -142,7 +145,7 @@ async function boot() {
     camera,
     geoFrame,
     flightMode,
-    resolutionScale: flightMode ? 0.65 : 0.75
+    resolutionScale: initialResolutionScale
   })
   let lastBenchmarkUpdateMs = -Infinity
   let lastFrameMs = null
@@ -259,11 +262,12 @@ async function boot() {
 
   // Hook up Settings Drawer Controls
   const qualitySelect = document.querySelector("#qualitySelect")
-  if (qualitySelect && flightMode) {
-    qualitySelect.value = "0.65"
+  if (qualitySelect) {
+    qualitySelect.value = String(initialResolutionScale)
   }
   qualitySelect?.addEventListener("change", e => {
     const scale = parseFloat(e.target.value)
+    atmosphere.resolutionScale = scale
     if (atmosphere.cloudEffect) {
       atmosphere.cloudEffect.resolutionScale = scale
       atmosphere.resetHistory()
