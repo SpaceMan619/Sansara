@@ -26,3 +26,8 @@ experiments/dark-snow/dist/vehicles/aircraft/
 # Local scratch experiment: unbuilt, unlinked, and carries the uncompressed
 # source aircraft. Not part of the published site.
 experiments/pale-horizon/rwanda-flight/
+
+# Node dependencies for the dream service
+node_modules/
+.vercel/
+.env*
