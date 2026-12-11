@@ -1,5 +1,9 @@
 # Sansara
 
+**Live demo: [spaceman619.github.io/Sansara](https://spaceman619.github.io/Sansara/)** · opens in any desktop browser, no install
+
+[![Sansara home page](assets/screenshots/home.jpg)](https://spaceman619.github.io/Sansara/)
+
 Sansara is a browser-based collection of small, walkable 3D realities. It is built around a simple promise: enter a place, look around, and let the atmosphere do the talking.
 
 **Current release: v0.6.0 — Dream a world**
