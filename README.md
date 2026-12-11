@@ -2,7 +2,7 @@
 
 Sansara is a browser-based collection of small, walkable 3D realities. It is built around a simple promise: enter a place, look around, and let the atmosphere do the talking.
 
-**Current release: v0.5.1 — Dark Snow**
+**Current release: v0.6.0 — Dream a world**
 
 [Open the live build](https://spaceman619.github.io/Sansara/) · [Project Future](https://projectfuture.co.za)
 
@@ -23,8 +23,16 @@ The selector, loading screen, and world-to-world transition share one short blue
 | **The Room** | Yes | Afternoon liminal room; available in the local build. |
 | **The Pool** | Yes | Cycles-baked pool room rendered mostly unlit so the bounce lighting survives. |
 | **The Hill** | Yes | Dreamcore landscape with live atmospheric lighting. |
+| **Pale Horizon** | No (aircraft) | Babylon/WebGPU flight study with full flight physics beneath a low, pale sun. |
+| **Dream a world** | Yes | Describe a place in a sentence. Claude plans it as a structured world plan, and Sansara builds it procedurally. |
 
 `rooms.html` hides locally restricted scenes from the hosted build while keeping them available for local development.
+
+### Dream a world
+
+The last card in the selector asks for a sentence, such as "a frozen lake at dusk with pine trees". The page sends it to a small serverless function, `api/dream.js`, which asks Claude (`claude-opus-5-5`) for a world plan using structured outputs. The plan can only use Sansara's own vocabulary: six terrain shapes, a palette, the sun's height, direction and colour, fog, up to six kinds of scenery from the Kenney nature kit, and one kind of weather. The browser checks the plan again (`app/dream/spec.js`) and `app/rooms/dream.js` turns it into a walkable world with matching collision. **Copy link** puts the plan in the URL, so a dreamed place can be shared without calling Claude again.
+
+The API key stays on the server. Where no dream service is running, such as on the GitHub Pages mirror, the dialog says so and offers three hand-written sample plans instead.
 
 `viewer.html` is the animation test bench. It loads the same avatar and exposes the current clips without the world controller around them.
 
@@ -37,13 +45,25 @@ The selector, loading screen, and world-to-world transition share one short blue
 
 ## Run it locally
 
-The entire experience—including Dark Snow—runs from one static server:
+The worlds run from any static server. `npm start` serves the site and the dream service together:
 
 ```bash
+npm install                         # only needed for Dream a world
+export ANTHROPIC_API_KEY=sk-ant-…   # your own key from console.anthropic.com
 npm start
 ```
 
-Then open <http://127.0.0.1:8642/>.
+Then open <http://127.0.0.1:8642/>. Without a key everything else works, and Dream a world falls back to its sample plans. `npm run start:static` is the old Python static server, and `npm test` runs the selector and dream tests.
+
+## Deploy
+
+GitHub Pages keeps serving the static site, and it never sleeps. For Dream a world, import the repository into Vercel (no build step, `vercel.json` is included) and add `ANTHROPIC_API_KEY` under **Project Settings → Environment Variables**. Optional settings:
+
+- `SANSARA_DREAM_MODEL` changes the model (default `claude-opus-5-5`).
+- `SANSARA_DREAM_RATE` sets how many dreams one visitor can ask for in ten minutes (default 8).
+- `SANSARA_ALLOWED_ORIGINS` lists other sites allowed to call the function, comma separated (default `https://spaceman619.github.io`).
+
+To let the GitHub Pages copy use the Vercel function, put the function's full address in the `sansara-dream-api` meta tag at the top of `rooms.html`. Set a monthly spend limit on the Anthropic account before sharing the link widely.
 
 ## Development notes
 
@@ -51,6 +71,7 @@ The project remains mostly plain static HTML, ES modules, Three.js, and a small 
 
 - `rooms.html` owns the shared controller, selector, loading states, dev mode, FPS tracker, and scene handoff.
 - `app/rooms/dune.js` and `app/rooms/level0.js` generate procedural environments.
+- `app/rooms/dream.js` builds a world from a Claude world plan; `app/dream/` holds the plan format, the dialog and the share-link state, and `server/dream.js` is the Claude call shared by `api/dream.js` (Vercel) and `server.mjs` (local).
 - `experiments/dark-snow/` is the complete MIT-licensed Snowflow fork used by the Dark Snow selector card. Its built entrypoint includes the WebGPU renderer, settings overlay, performance graph, post chain, character, terrain deformation, and spells.
 - `scripts/bake_lighting.py` bakes Cycles lighting into scene textures for rooms that need a fixed atmosphere.
 - `scripts/inplace_root_motion.py` removes unwanted horizontal root travel from animation exports.

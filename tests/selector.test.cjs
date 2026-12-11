@@ -17,7 +17,7 @@ function fixture(query, hostname='127.0.0.1') {
     location:{hostname,search:query,href:`https://${hostname}/Sansara/rooms.html${query}`,assign:u=>destinations.push(u)},
     history:{replaceState(){}},matchMedia:()=>({matches:true}),addEventListener:(k,fn)=>events[k]=fn,
     requestAnimationFrame:fn=>{fn();},prefetchPaleHorizonAirframe(){},stopRoomLifecycle(){},setTimeout:fn=>{fn();},soundMove(){},soundEnter(){},audioReady(){},thumbFor(){return '';},panelShown:false,showPanel(){},flashHud(){},showLoader(){},
-    loadAvatar:async()=>loaded.push('avatar'),loadRoom:async k=>loaded.push(k),buildPanel(){},renderer:{setAnimationLoop(){}},safeTick(){}});
+    showDreamCaption(){},hideDreamCaption(){},openDreamDialog:o=>loaded.push('dream-dialog'),loadAvatar:async()=>loaded.push('avatar'),loadRoom:async k=>loaded.push(k),buildPanel(){},renderer:{setAnimationLoop(){}},safeTick(){}});
   vm.runInContext(section('const ROOMS = {','/* ========================= tuning params'),ctx);
   vm.runInContext(section('const IS_LOCAL =','/* A tiny synthesized'),ctx);
   vm.runInContext(section('function tintFor(k)','// Keys must not stay'),ctx);
@@ -80,7 +80,7 @@ function fixture(query, hostname='127.0.0.1') {
   }
   {
     const f=fixture('', 'spaceman619.github.io');assert.equal(f.run('roomKeys().includes("lobby")'),false);
-    assert.equal(f.run('roomKeys().length'),7);checks+=2;
+    assert.equal(f.run('roomKeys().length'),8);checks+=2;
   }
   {
     const f=fixture('?travel=1&current=dune2'); f.run('openTravel()');
@@ -94,6 +94,14 @@ function fixture(query, hostname='127.0.0.1') {
     f.run('(function(){'+block+'})()');
     await new Promise(setImmediate);
     assert.ok(f.destinations[0].includes('pale-horizon')); checks+=2;
+  }
+  {
+    const f=fixture('?travel=1','spaceman619.github.io'); f.run('openTravel()');
+    const last=f.run('roomKeys().length-1');
+    assert.equal(f.run('roomKeys()[roomKeys().length-1]'),'dream');
+    f.run(`selectTravel(${last})`); f.key('keydown','Enter');
+    await new Promise(setImmediate);
+    assert.deepEqual(f.loaded,['dream-dialog']); assert.equal(f.destinations.length,0); checks+=3;
   }
   console.log(`PASS: ${checks} selector assertions; standalone routing keeps /Sansara/ prefix; six internal routes and hosted license filter preserved.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

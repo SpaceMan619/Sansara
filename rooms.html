@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Liminal Rooms — Sansara</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sansara-dream-api" content="">
 <style>
   body{ margin:0; background:#0b0a08; overflow:hidden; color:#e8e4d8;
         font:13px/1.5 system-ui,-apple-system,sans-serif; }
@@ -298,7 +299,7 @@
 <div id="travel" data-input="keyboard" role="dialog" aria-modal="true" aria-label="Choose another place" aria-hidden="true">
   <video class="travel-video" muted playsinline loop preload="none" aria-hidden="true" data-src="assets/video/sansara-tab-pingpong.mp4"></video>
   <div class="travel-head"><span class="kicker">press tab to choose your world</span><span class="count" id="travelCount" aria-live="polite"></span></div>
-  <span class="release" aria-label="Sansara release version">v0.5.1</span>
+  <span class="release" aria-label="Sansara release version">v0.6.0</span>
   <div class="rail" id="rail" aria-label="Places"></div>
   <div class="hint">hold tab · ← → to choose · release to travel</div>
 </div>
@@ -338,6 +339,7 @@ import * as THREE from 'three';
 import { pollPad } from './app/input/gamepad.js';
 import { renderHints, notePadActivity, onDeviceChange, installHintCss } from './app/input/hints.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { openDreamDialog, showDreamCaption, hideDreamCaption } from './app/dream/ui.js';
 
 /* ============================ rooms ============================
    Each scene needs different treatment, so the differences live in
@@ -439,6 +441,17 @@ const ROOMS = {
       charScale:1, envIntensity:2.6, ambientIntensity:0.5,
       hemiIntensity:4, keyIntensity:1.85, fillIntensity:0.65, assetQuality:2 },
   },
+  dream: {
+    label: 'dream a world', module: 'app/rooms/dream.js',
+    blurb: 'Describe a place. Claude plans it, and Sansara builds it.',
+    badge: 'New / AI',
+    credit: 'World plan by Claude · scenery by Kenney — CC0', creditUrl: 'https://kenney.nl',
+    tint: '#c9c3e6',
+    tune: { walkSpeed:1.1, runSpeed:3.6, accel:28, decel:20, airAccel:7,
+      turnRate:13, gravity:24, jumpVel:5.8, jumpWindup:0.12, landHold:0.24,
+      animRate:1, camDist:7.5, camHeight:2.5, fogDensity:1,
+      charScale:1, envIntensity:0, assetQuality:2 },
+  },
 };
 const params = new URLSearchParams(location.search);
 let roomKey = ROOMS[params.get('room')] ? params.get('room') : 'dune';
@@ -462,6 +475,7 @@ async function prepareWorld(k){
   await loadRoom(k);
   roomKey = k;
   worldReady = true;
+  if (k === 'dream') showDreamCaption(openDream); else hideDreamCaption();
   buildPanel();
   renderer.setAnimationLoop(safeTick);
 }
@@ -1174,7 +1188,7 @@ async function loadRoom(key){
   roomSun = null;
   if (!(built && built.sun && built.sun.shadow)) renderer.shadowMap.enabled = false;
   if (built && built.sun){
-    const sl = new THREE.DirectionalLight(0xffe2b0, 2.5);
+    const sl = new THREE.DirectionalLight(built.sun.color ?? 0xffe2b0, built.sun.intensity ?? 2.5);
     sl.castShadow = !!built.sun.shadow;
     renderer.shadowMap.enabled = sl.castShadow;
     if (sl.castShadow){
@@ -1894,7 +1908,7 @@ addEventListener('pointermove', e=>{
 
 function tintFor(k){
   return ({ dune:'#e7c78d', dune2:'#b8c9d8', level0:'#b3a55c', backrooms:'#e2c98f',
-            lobby:'#d9b98a', pool:'#bcd6e2', dreamcore:'#b9c8a6' })[k] || '#ddd6c8';
+            lobby:'#d9b98a', pool:'#bcd6e2', dreamcore:'#b9c8a6', dream:'#c9c3e6' })[k] || '#ddd6c8';
 }
 function markSelected(scroll=false){
   const cards = document.querySelectorAll('#rail .card');
@@ -1991,6 +2005,8 @@ function commitTravel(k){
   travelCommitted = true;
   closeTravel();
   travelOriginKey = null;
+  // The dream card asks for a description first; the world is built after.
+  if (k === 'dream'){ openDream(); return; }
   if (k === roomKey && worldReady){
     history.replaceState(null,'',`?room=${k}`);
     return;
@@ -1998,8 +2014,14 @@ function commitTravel(k){
   soundEnter();
   goTo(k);
 }
-async function goTo(k){
-  if ((k === roomKey && worldReady) || switching || !ROOMS[k]) return;
+function openDream(){
+  openDreamDialog({
+    onDream: ()=>{ soundEnter(); goTo('dream', { force:true }); },
+    onDismiss: ()=>{ if (!worldReady) openTravel(); },
+  });
+}
+async function goTo(k, { force = false } = {}){
+  if ((k === roomKey && worldReady && !force) || switching || !ROOMS[k]) return;
   switching = true;
   const wipe = document.getElementById('wipe');
   const shot = thumbFor(k), tint = ROOMS[k].tint || tintFor(k);

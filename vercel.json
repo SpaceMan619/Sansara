@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "echo 'Sansara is static; the dream service is api/dream.js'",
+  "outputDirectory": ".",
+  "functions": {
+    "api/dream.js": { "maxDuration": 60 }
+  }
+}
